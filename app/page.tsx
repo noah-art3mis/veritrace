@@ -28,24 +28,12 @@ export default function Home() {
             by simulacro.tech
           </a>
         </div>
-        <div className="flex items-center gap-4">
-          <div className="hidden items-center gap-2 rounded-full border border-[var(--line-2)] bg-[var(--panel)] px-3 py-1.5 lg:flex">
-            <span className="font-mono text-[9.5px] uppercase tracking-[0.18em] text-[var(--ink-3)]">
-              How to use
-            </span>
-            <span className="font-mono text-[10px] tracking-[0.04em] text-[var(--ink-2)]">
-              <span style={{ color: "var(--accent)" }}>1.</span> Paste a claim
-              <span className="mx-1.5 text-[var(--ink-4)]">·</span>
-              <span style={{ color: "var(--accent)" }}>2.</span> Press Run check
-            </span>
-          </div>
-          <Link
-            href="/methodology"
-            className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--ink-2)] transition-colors hover:text-[var(--accent)]"
-          >
-            Methodology &amp; refs
-          </Link>
-        </div>
+        <Link
+          href="/methodology"
+          className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--ink-2)] transition-colors hover:text-[var(--accent)]"
+        >
+          Methodology &amp; refs
+        </Link>
       </header>
       <Workbench />
     </div>

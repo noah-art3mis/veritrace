@@ -1,23 +1,16 @@
 import type { Edge } from "@xyflow/react";
 import type { ClaimItem, EvidenceItem, FactGraph } from "./graph-types";
 import { STANCE_META, VERDICT_META } from "./visuals";
-import { aggregateStanceColor, conflictEdges } from "./graph-to-flow";
+import { groupBy, aggregateStanceColor, conflictEdges } from "./graph-to-flow";
 
-// The radial "Constellation" overview layout (ADR 0003). A deterministic radial tidy tree:
-// Source at the centre, then Claims → Questions → Evidence on concentric rings. Each Claim owns
-// an angular WEDGE sized by its leaf (Evidence) count, which subdivides into its Questions and
-// their Evidence — so a claim's whole subtree is one readable pie-slice and depth == ring.
-//
-// Force is NOT used here: this is the source-of-truth geometry. Any springy motion lives in the
-// renderer's transition, never in where a node lives (the four layers must stay intact).
-
+// Both circle views divide the canvas into claim sectors and question clusters.
 export type RadialDepth = 0 | 1 | 2 | 3;
 
 export interface RadialPosition {
   x: number; // centre-origin coordinates (Source at 0,0)
   y: number;
-  angle: number; // radians — centroid of this node's wedge
-  radius: number; // distance from centre (== ring for its depth)
+  angle: number; // radians — direction from the centre
+  radius: number; // distance from centre
   depth: RadialDepth;
   diameter: number; // circle size — depth-only encoding (no data on size)
 }
@@ -25,102 +18,83 @@ export interface RadialPosition {
 // Depth-only size encoding (ADR 0003): Source largest → Evidence smallest.
 export const CIRCLE_DIAMETER: Record<RadialDepth, number> = { 0: 64, 1: 44, 2: 30, 3: 20 };
 
-// Arc each Evidence slot reserves (diameter + breathing gap). The outer radius grows with the slot
-// count so a big investigation spreads its claims/questions outward instead of crowding — fitView
-// then frames the whole constellation.
-const EV_PITCH = CIRCLE_DIAMETER[3] + 16;
-const MIN_OUTER_RADIUS = 240;
+const TURN = 2 * Math.PI;
+const FAN = (TURN * 2) / 3; // leave the incoming claim spoke clear
+const PITCH = CIRCLE_DIAMETER[3] + 20;
 
-// Evidence no longer rides the rim on a long spoke (#107): each question's sources cluster as a
-// tight halo just OUTSIDE the question circle. The gap clears the question circle (radius 15) and an
-// evidence circle (radius 10) with breathing room, so the parent→child link reads as proximity, not
-// a long radial line — while evidence still sits on a ring strictly outside its question (depth read
-// intact). The halo is fanned around the question's own angle, never wider than its wedge so two
-// questions' sources can't intermix.
-const EV_CLUSTER_GAP = 52;
+export function radialLayout(graph: FactGraph) {
+  return circleLayout(graph, "radial");
+}
 
-// A branch that hasn't produced children yet (mid-stream) still owns a slot, so circles don't
-// jump rings when their first child lands — they just subdivide an already-reserved wedge.
-const weightFloor = (n: number) => Math.max(n, 1);
-
-/** Lay the graph out radially. Pure + deterministic; positions are centre-origin. */
-export function radialLayout(graph: FactGraph): Map<string, RadialPosition> {
+export function circleLayout(
+  graph: FactGraph,
+  view: "radial" | "spiral",
+): Map<string, RadialPosition> {
+  const spiral = view === "spiral";
   const positions = new Map<string, RadialPosition>();
-
-  const questionsByClaim = new Map<string, FactGraph["questions"]>();
-  for (const q of graph.questions) {
-    const bucket = questionsByClaim.get(q.claimId) ?? [];
-    bucket.push(q);
-    questionsByClaim.set(q.claimId, bucket);
-  }
-  const evidenceByQuestion = new Map<string, FactGraph["evidence"]>();
-  for (const e of graph.evidence) {
-    const bucket = evidenceByQuestion.get(e.questionId) ?? [];
-    bucket.push(e);
-    evidenceByQuestion.set(e.questionId, bucket);
-  }
-
-  const evWeight = (qId: string) => weightFloor(evidenceByQuestion.get(qId)?.length ?? 0);
-  const claimWeight = (cId: string) => {
-    const qs = questionsByClaim.get(cId) ?? [];
-    if (qs.length === 0) return 1;
-    return qs.reduce((sum, q) => sum + evWeight(q.id), 0);
-  };
-
-  const totalSlots = graph.claims.reduce((sum, c) => sum + claimWeight(c.id), 0) || 1;
-  const outerRadius = Math.max(MIN_OUTER_RADIUS, (totalSlots * EV_PITCH) / (2 * Math.PI));
-  const ring: Record<RadialDepth, number> = {
-    0: 0,
-    1: outerRadius * 0.34,
-    2: outerRadius * 0.67,
-    3: outerRadius * 0.67 + EV_CLUSTER_GAP, // a short hop beyond the question, not at the rim (#107)
-  };
-
-  const place = (id: string, angle: number, depth: RadialDepth) => {
-    const radius = ring[depth];
-    positions.set(id, {
+  const place = (id: string, angle: number, radius: number, depth: RadialDepth) => {
+    const point = {
       x: radius * Math.cos(angle),
       y: radius * Math.sin(angle),
       angle,
       radius,
       depth,
       diameter: CIRCLE_DIAMETER[depth],
-    });
+    };
+    positions.set(id, point);
+    return point;
   };
-
-  place(graph.source.id, 0, 0);
-
-  const FULL = 2 * Math.PI;
-  let cursor = -Math.PI / 2; // begin at 12 o'clock so the first claim reads top-centre
-
-  for (const claim of graph.claims) {
-    const cStart = cursor;
-    const cEnd = cStart + (claimWeight(claim.id) / totalSlots) * FULL;
-    place(claim.id, (cStart + cEnd) / 2, 1);
-
-    const qs = questionsByClaim.get(claim.id) ?? [];
-    const qTotal = qs.reduce((sum, q) => sum + evWeight(q.id), 0) || 1;
-    let qCursor = cStart;
-    for (const q of qs) {
-      const qStart = qCursor;
-      const qEnd = qStart + (cEnd - cStart) * (evWeight(q.id) / qTotal);
-      place(q.id, (qStart + qEnd) / 2, 2);
-
-      const evs = evidenceByQuestion.get(q.id) ?? [];
-      if (evs.length > 0) {
-        // Fan the sources around the question's OWN angle as a tight cluster (#107). Pitch is just
-        // enough to clear neighbouring circles at the cluster radius, but never wider than the
-        // question's wedge — so a generous wedge yields a compact halo, a cramped one fills exactly.
-        const qAngle = (qStart + qEnd) / 2;
-        const pitch = Math.min(EV_PITCH / ring[3], (qEnd - qStart) / evs.length);
-        const mid = (evs.length - 1) / 2;
-        evs.forEach((e, i) => place(e.id, qAngle + (i - mid) * pitch, 3));
-      }
-      qCursor = qEnd;
-    }
-    cursor = cEnd;
+  place(graph.source.id, 0, 0, 0);
+  const questions = groupBy(graph.questions, (q) => q.claimId);
+  const evidence = groupBy(graph.evidence, (e) => e.questionId);
+  const branches = graph.claims.map((claim) => {
+    const clusters = (questions.get(claim.id) ?? []).map((q) => {
+      const sources = evidence.get(q.id) ?? [];
+      if (spiral) sources.sort((a, b) => (a.depth ?? Infinity) - (b.depth ?? Infinity));
+      const radius = Math.max(60, ((sources.length - 1) * PITCH) / FAN);
+      const extent = radius + (spiral ? PITCH : 0);
+      return { q, sources, radius, extent };
+    });
+    return { claim, clusters };
+  });
+  // Reserve the diameter of the widest cluster in each slot. Equal slots keep
+  // adjacent questions apart even when one claim has many more questions.
+  const count = branches.reduce((sum, b) => sum + Math.max(1, b.clusters.length), 0);
+  const step = TURN / Math.max(1, count);
+  const extent = branches.reduce(
+    (r, b) => b.clusters.reduce((m, c) => Math.max(m, c.extent), r),
+    60,
+  );
+  const claimRadius = Math.max(100, (count * (CIRCLE_DIAMETER[1] + 20)) / TURN);
+  const questionRadius = Math.max(
+    claimRadius + extent + 46,
+    (extent + 24) / Math.sin(Math.PI / Math.max(count, 2)),
+  );
+  let cursor = -Math.PI / 2;
+  for (const { claim, clusters } of branches) {
+    const slots = Math.max(1, clusters.length);
+    const middle = cursor + ((slots - 1) * step) / 2;
+    place(claim.id, middle, claimRadius, 1);
+    clusters.forEach(({ q, sources, radius }, index) => {
+      const angle = cursor + index * step + (spiral ? 0.42 : 0);
+      const parent = place(q.id, angle, questionRadius, 2);
+      sources.forEach((source, i) => {
+        // Wind in hop order around the question itself. Radial uses a constant
+        // distance, while Spiral increases the distance over the local arc.
+        const fraction = sources.length === 1 ? 0.5 : i / (sources.length - 1);
+        const direction = angle + (fraction - 0.5) * FAN + (spiral ? 0.35 : 0);
+        const distance = radius + (spiral ? fraction * PITCH : 0);
+        const x = parent.x + distance * Math.cos(direction);
+        const y = parent.y + distance * Math.sin(direction);
+        const offset = Math.atan2(
+          Math.sin(direction - angle) * distance,
+          questionRadius + Math.cos(direction - angle) * distance,
+        );
+        place(source.id, angle + offset, Math.hypot(x, y), 3);
+      });
+    });
+    cursor += slots * step;
   }
-
   return positions;
 }
 
@@ -163,7 +137,7 @@ function stanceSpoke(source: string, evId: string, stance: keyof typeof STANCE_M
     target: evId,
     type: "radialLabel",
     style: { stroke, strokeWidth: 1.5 },
-    data: { label: STANCE_META[stance].label, color: stroke },
+    data: { stance: true, label: STANCE_META[stance].label, color: stroke },
   };
 }
 

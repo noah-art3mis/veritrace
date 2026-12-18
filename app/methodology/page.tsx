@@ -2,60 +2,64 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 export const metadata: Metadata = {
-  title: "Methodology & References — VERITRACE",
+  title: "Methodology & References – Veritrace",
   description:
-    "How VERITRACE works and the research it is grounded in: document-first claim decomposition, primary-source evidence retrieval, the AVeriTeC four-way verdict taxonomy, and process-based explainability.",
+    "How Veritrace builds an evidence graph, weighs primary sources, and assigns verdicts – plus the research behind it.",
 };
 
 const PIPELINE: { n: string; title: string; body: string; color: string }[] = [
   {
     n: "01",
     title: "Segment",
-    body: "The pasted source text is split into the complete set of atomic utterances it asserts or presupposes — granular and exhaustive, breaking apart lists and surfacing the background a reader takes for granted (“Springfield is a city”, “immigrants arrived”). This is the document-first tradition (SAFE / FacTool / Loki): the pipeline extracts the units rather than receiving a pre-isolated claim.",
+    body: "Veritrace splits the pasted Source into individual factual statements, unpacking lists and spelling out background assumptions (such as “Springfield is a city”). Following document-first pipelines like SAFE, FacTool, and Loki, it extracts claims from the full text rather than starting from a single isolated claim.",
     color: "#97a2b4",
   },
   {
     n: "02",
     title: "Decontextualize & triage",
-    body: "Each utterance is rewritten to stand alone — date, place, and actor injected, so “they seized the airport” becomes a searchable assertion (the target is “molecular facts”; over-atomization that strips context is the known failure mode). A relevance filter then keeps only the load-bearing, contested claims for checking; trivial background and presuppositions are shown but dropped — SAFE’s separate relevance step.",
+    body: "Each statement is rewritten to stand on its own with dates, places, and actors filled in, so a fragment like “they seized the airport” becomes searchable without losing essential context. A relevance filter then selects the central, checkable claims – background assumptions remain visible in the graph but are left unchecked, and the system may limit how many claims proceed.",
     color: "#97a2b4",
   },
   {
     n: "03",
     title: "Question",
-    body: "For each claim the system generates the specific questions a professional fact-checker would ask. The question→answer pair is the unit of explanation, following AVeriTeC — the machine’s reasoning made observable.",
+    body: "For each selected claim, Veritrace generates specific verification questions (subject to system limits). Following AVeriTeC, these question-and-answer branches form the inspectable backbone of the graph.",
     color: "#3ad6e6",
   },
   {
     n: "04",
     title: "Retrieve",
-    body: "Each question drives a live web search expanded with stance-shaped HyDE — the model writes hypothetical confirming and refuting primary-source passages and searches both directions, VERITRACE’s twist on the single neutral HyDE passage. An agent then traces every claim back to its originating source — news wires, official statements, registries — rather than stopping at re-reporting that echoes the viral claim. The verdict is built from that primary evidence: a finished third-party fact-check is treated as a lead to its underlying sources, not as the answer to copy.",
+    body: "Breadth search can expand a question with directional HyDE drafts – short hypothetical passages written from both confirming and refuting angles so the search looks for evidence on either side. Depth mode follows leads from secondary reporting or fact-checks toward the original report, such as a wire story, official statement, or public registry, though reaching a primary source is not guaranteed.",
     color: "#34d399",
   },
   {
     n: "05",
     title: "Verify & explain",
-    body: "Each source is classified for stance, reliability, and source type; a deterministic, stated rule aggregates evidence into an advisory verdict. The whole evidence graph — not a post-hoc paragraph — is the explanation. The journalist makes the final call.",
+    body: "Each retrieved source is tagged for stance, stance confidence, reliability, and source type. A stated rule aggregates qualifying evidence into an advisory verdict for each claim and for the whole Source, leaving the full graph open for the journalist to inspect.",
     color: "#f5b94a",
   },
 ];
 
 const VERDICTS: { label: string; color: string; body: string }[] = [
-  { label: "Supported", color: "#34d399", body: "Primary evidence corroborates the claim." },
+  {
+    label: "Supported",
+    color: "#34d399",
+    body: "On a single claim, qualifying evidence – including at least one primary source by default – corroborates it with no qualifying evidence against it. Across the whole Source, Supported claims either face no Refuted claims or carry more than double the relevance weight of Refuted ones.",
+  },
   {
     label: "Refuted",
     color: "#fb7185",
-    body: "Primary evidence contradicts it — including an official denial.",
+    body: "On a single claim, qualifying evidence – including at least one primary source by default – contradicts it with no qualifying evidence for it. Across the whole Source, Refuted claims either face no Supported claims or carry more than double the relevance weight of Supported ones.",
   },
   {
     label: "Conflicting",
     color: "#f5b94a",
-    body: "Sources both support and refute, or evidence is cherry-picked.",
+    body: "Applies to the whole Source only. Both Supported and Refuted claims have positive relevance-weighted totals, and the smaller total is at least half the larger.",
   },
   {
     label: "Not Enough Evidence",
     color: "#8a94a6",
-    body: "No usable primary evidence — uncertainty stated, not guessed.",
+    body: "On a single claim, no qualifying evidence met the bar – at least one primary source is required by default – or opposing qualifying sources split the claim. Across the whole Source, no claims resolved.",
   },
 ];
 
@@ -72,7 +76,7 @@ const REFERENCES: Ref[] = [
     key: "warren",
     title: "Show Me the Work — Warren, Shklovski & Augenstein, 2025",
     detail:
-      "Interviews with professional fact-checkers on what they need from automated fact-checking: not a verdict label but transparency and replicability into how a system reached its conclusion. The user requirement VERITRACE is built around — explainability as the inspectable process, not a post-hoc justification.",
+      "Interviews with professional fact-checkers show they need transparent, replicable evidence trails rather than bare verdict labels. That motivates Veritrace's focus on an inspectable graph over a summary paragraph.",
     href: "https://doi.org/10.1145/3706598.3713277",
     hrefLabel: "doi:10.1145/3706598.3713277",
   },
@@ -80,7 +84,7 @@ const REFERENCES: Ref[] = [
     key: "AVeriTeC",
     title: "AVeriTeC — Schlichtkrull et al., 2023",
     detail:
-      "A dataset for real-world claim verification with evidence from the web: 4,568 real claims, four-way labels, and question–answer evidence trails as the explanation. The backbone VERITRACE’s schema follows.",
+      "Real-world web verification dataset of 4,568 claims using four-way labels and question-and-answer evidence trails. Veritrace adapts its verdict set and Q&A structure.",
     href: "https://arxiv.org/abs/2305.13117",
     hrefLabel: "arXiv:2305.13117",
   },
@@ -88,7 +92,7 @@ const REFERENCES: Ref[] = [
     key: "AVeriTeC-ST",
     title: "The AVeriTeC Shared Task, 2024",
     detail:
-      "Open-web verification under compute and time limits; introduced the LLM-graded Ev2R metric. Establishes that these systems are research baselines, not turnkey production fact-checkers.",
+      "An open-web verification benchmark run under time and compute limits, showing that automated systems remain research baselines rather than turnkey fact-checkers.",
     href: "https://arxiv.org/abs/2410.23850",
     hrefLabel: "arXiv:2410.23850",
   },
@@ -96,7 +100,7 @@ const REFERENCES: Ref[] = [
     key: "FEVER",
     title: "FEVER — Thorne et al., 2018",
     detail:
-      "Fact Extraction and VERification: 185k claims written against Wikipedia. Founded the retrieve → select → entail pipeline the field has since moved open-web.",
+      "Fact Extraction and VERification – 185,000 claims verified against Wikipedia – established the retrieve, select, and verify pattern later adapted to the open web.",
     href: "https://fever.ai/",
     hrefLabel: "fever.ai",
   },
@@ -104,7 +108,7 @@ const REFERENCES: Ref[] = [
     key: "SAFE",
     title: "Long-form factuality (SAFE) — Google DeepMind, 2024",
     detail:
-      "Break a long response into atomic facts, revise each to be self-contained, then search-and-judge. The canonical document-first atomic-fact verifier; VERITRACE’s extract+decontextualize stage is in this lineage.",
+      "Breaks long text into self-contained facts, filters for relevance, and verifies them via web search. Shapes Veritrace's segmentation, decontextualization, and triage stages.",
     href: "https://arxiv.org/abs/2403.18802",
     hrefLabel: "arXiv:2403.18802",
   },
@@ -112,7 +116,7 @@ const REFERENCES: Ref[] = [
     key: "HerO",
     title: "HerO / HerO 2 — open-weights AVeriTeC pipeline",
     detail:
-      "Competition-grade open-web pipeline (decompose → retrieve → verify) that operationalized the shared spine for the open web.",
+      "Open-weights decompose, retrieve, and verify pipeline built for the AVeriTeC open-web task.",
     href: "https://github.com/ssu-humane/HerO",
     hrefLabel: "github.com/ssu-humane/HerO",
   },
@@ -120,7 +124,7 @@ const REFERENCES: Ref[] = [
     key: "open",
     title: "FacTool · Loki / OpenFactVerification · FActScore",
     detail:
-      "The open document-first verification lineage (GAIR-NLP; Libr-AI; FActScore seeded SAFE’s atomic decomposition). Confirms paste-a-document → decompose → web-verify as a validated pattern, not an invention.",
+      "Open document-first verification systems from GAIR-NLP and Libr-AI, along with FActScore (which influenced SAFE's decomposition), demonstrating the decompose-and-web-verify approach.",
     href: "https://github.com/GAIR-NLP/factool",
     hrefLabel: "github.com/GAIR-NLP/factool",
   },
@@ -128,7 +132,7 @@ const REFERENCES: Ref[] = [
     key: "kim",
     title: "Faithful explanations for fact-checking — Kim et al., 2024",
     detail:
-      "Zero-shot LLM fact-check explanations are frequently unfaithful — plausible but not reflecting the actual reasoning. The core reason VERITRACE shows an evidence trail instead of asking you to trust a generated justification.",
+      "Shows that zero-shot LLM fact-checking explanations often sound plausible without reflecting the model's actual reasoning, motivating Veritrace's visible evidence trail.",
     href: "https://arxiv.org/abs/2402.07401",
     hrefLabel: "arXiv:2402.07401",
   },
@@ -136,7 +140,7 @@ const REFERENCES: Ref[] = [
     key: "jacovi",
     title: "Faithful vs plausible — Jacovi & Goldberg, 2020",
     detail:
-      "An explanation can be plausible (convincing) yet unfaithful (not reflecting the actual reasoning) — dangerous for trust. VERITRACE favors faithful-by-construction process over post-hoc rationalization.",
+      "Distinguishes plausible explanations (ones that sound convincing) from faithful ones (true to the underlying process), underpinning Veritrace's choice of an inspectable graph over post-hoc prose.",
     href: "https://aclanthology.org/2020.acl-main.386/",
     hrefLabel: "ACL 2020",
   },
@@ -144,7 +148,7 @@ const REFERENCES: Ref[] = [
     key: "atanasova",
     title: "Generating fact-checking explanations — Atanasova et al., 2020",
     detail:
-      "Joint veracity prediction and explanation generation; foundational explainable-FC work (CopeNLU).",
+      "Early CopeNLU work on jointly predicting veracity and generating explanations for fact-checking.",
     href: "https://aclanthology.org/2020.acl-main.656/",
     hrefLabel: "ACL 2020",
   },
@@ -152,71 +156,9 @@ const REFERENCES: Ref[] = [
     key: "clue",
     title: "CLUE — Sun et al., 2025 (CopeNLU)",
     detail:
-      "Reframes uncertainty as something to explain — separating “conflicting” from “insufficient” evidence — which motivates VERITRACE’s reliability-based, non-binary uncertainty.",
+      "Treats uncertainty as something to explain by separating conflicting evidence from insufficient evidence, informing how Veritrace distinguishes Conflicting from Not Enough Evidence.",
     href: "https://arxiv.org/abs/2505.17855",
     hrefLabel: "arXiv:2505.17855",
-  },
-];
-
-interface Inspiration {
-  name: string;
-  href?: string;
-  body: string;
-}
-
-const INSPIRATIONS: { group: string; blurb: string; items: Inspiration[] }[] = [
-  {
-    group: "AI-text detection",
-    blurb:
-      "Tools that score whether prose was machine-generated. VERITRACE borrows their adversarial honesty — surface the signal, let the human judge — but checks claims against evidence rather than scoring style.",
-    items: [
-      {
-        name: "GPTZero",
-        href: "https://gptzero.me/",
-        body: "Sentence-level AI-text detection for educators and publishers.",
-      },
-      {
-        name: "Pangram",
-        href: "https://www.pangram.com/",
-        body: "High-precision AI-content detection with low false-positive rates.",
-      },
-      {
-        name: "Originality.ai",
-        href: "https://originality.ai/",
-        body: "AI-detection plus plagiarism and fact-checking for content teams.",
-      },
-      {
-        name: "SlopSpotter",
-        body: "Community tooling for flagging low-quality, AI-generated “slop” on the web.",
-      },
-    ],
-  },
-  {
-    group: "Research & scientific integrity",
-    blurb:
-      "Systems that police the scholarly and academic record. They share VERITRACE’s process-first stance: show the trail of why something is suspect, don’t just emit a score.",
-    items: [
-      {
-        name: "Sleuth AI",
-        href: "https://research-signals.com/2025/07/21/signals-launches-sleuth-ai/",
-        body: "Signals’ agent for surfacing integrity problems in published research.",
-      },
-      {
-        name: "Problematic Paper Screener",
-        href: "https://dbrech.irit.fr/pls/apex/f?p=9999:1",
-        body: "Scans the literature for tortured phrases and other fabrication tells.",
-      },
-      {
-        name: "Turnitin",
-        href: "https://www.turnitin.co.uk/",
-        body: "Originality and AI-writing checks across student and academic work.",
-      },
-      {
-        name: "COSIG",
-        href: "https://cosig.net/",
-        body: "Coalition for scientific-integrity tooling and shared detection resources.",
-      },
-    ],
   },
 ];
 
@@ -262,23 +204,20 @@ export default function MethodologyPage() {
 
       <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-14">
         {/* Hero */}
-        <Kicker>How it works · what it&apos;s grounded in</Kicker>
+
         <h1 className="font-display mt-3 text-[44px] font-semibold leading-[1.05] tracking-[-0.02em] text-[var(--ink-1)]">
-          Observable AI fact checker.
+          How Veritrace works
         </h1>
         <p className="mt-5 max-w-2xl text-[15px] leading-[1.7] text-[var(--ink-2)]">
-          VERITRACE is an observability workbench for professional fact-checkers. It performs the
-          full analysis automatically and renders it as a traversable evidence graph — so the
-          machine&apos;s reasoning is granularly inspectable and the human keeps final judgment. The
-          verdict is advisory; the evidence trail is the product.
+          Veritrace turns a pasted Source into a graph of claims, questions, and evidence – viewable
+          in Pyramid, Radial, or Constellation layouts. Every verdict is advisory. The graph shows
+          how the system reached it so you can inspect the trail and make the final call.
         </p>
 
         {/* Pipeline */}
         <section className="mt-14">
-          <SectionTitle>The pipeline</SectionTitle>
-          <p className="mt-2 font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--ink-3)]">
-            segment → decontextualize → triage → question → retrieve → verify → explain
-          </p>
+          <SectionTitle>How the graph is built</SectionTitle>
+
           <ol className="mt-6 flex flex-col gap-4">
             {PIPELINE.map((step) => (
               <li
@@ -304,32 +243,30 @@ export default function MethodologyPage() {
 
         {/* Primary-source bar */}
         <section className="mt-14">
-          <SectionTitle>Tracing to primary sources — the honesty bar</SectionTitle>
+          <SectionTitle>Primary sources and fact-checks</SectionTitle>
           <p className="mt-4 text-[14px] leading-[1.7] text-[var(--ink-2)]">
-            A retrieved link can play one of two roles.{" "}
-            <span className="text-[var(--ink-1)]">Primary evidence</span> is a source the pipeline
-            reasons over — a news-wire report, an official statement, a registry. A{" "}
-            <span className="text-[var(--ink-1)]">finished third-party fact-check</span> is a
-            different thing: useful as a pointer to the primary sources it cites, but its conclusion
-            is never the answer we copy. The cheat we avoid is letting someone else&apos;s verdict
-            stand in for our own. Fact-check outlets are currently allowed back into retrieval — so
-            the agent can follow them through to the originating reports — but the verdict is always
-            re-derived from the primary evidence the pipeline classifies for stance, reliability,
-            and source type.{" "}
-            <span className="text-[var(--ink-3)]">
-              (A stricter mode that mechanically excludes those outlets from search is available and
-              can be re-enabled.)
-            </span>
+            By default, a claim needs at least one qualifying primary source – such as a wire
+            report, official statement, or public registry – to resolve as Supported or Refuted. A
+            source qualifies only if it supports or refutes the claim, is rated high or medium
+            reliability, and has a stance confidence of at least 0.5. Third-party fact-checks can
+            point the search toward original reporting, though reaching a primary source is not
+            guaranteed. An optional fact-check short-circuit (off by default) instead uses matches
+            from Google Fact Check directly, without running a fresh search or applying the
+            primary-source requirement.
           </p>
         </section>
 
         {/* Verdict taxonomy */}
         <section className="mt-14">
-          <SectionTitle>Verdict taxonomy</SectionTitle>
+          <SectionTitle>How verdicts work</SectionTitle>
           <p className="mt-4 text-[14px] leading-[1.7] text-[var(--ink-2)]">
-            The field has abandoned binary true/false. VERITRACE uses AVeriTeC&apos;s four-way set,
-            with uncertainty expressed as source-reliability and evidence-quality — not a bare
-            confidence percentage.
+            Veritrace adapts AVeriTeC&apos;s four-way verdicts, using separate rules for individual
+            claims and the whole Source. On a single claim, opposing qualifying evidence resolves to
+            Not Enough Evidence – Conflicting applies to the whole Source only. For the whole
+            Source, Veritrace excludes undecided claims and weights the remaining Supported and
+            Refuted claims by relevance. If no claims resolve, the verdict is Not Enough Evidence.
+            If both sides have positive totals and the smaller is at least half the larger, the
+            verdict is Conflicting – otherwise the larger side wins.
           </p>
           <div className="mt-5 grid gap-3 sm:grid-cols-2">
             {VERDICTS.map((v) => (
@@ -352,64 +289,14 @@ export default function MethodologyPage() {
 
         {/* Scope */}
         <section className="mt-14">
-          <SectionTitle>What this build can &amp; can&apos;t check</SectionTitle>
+          <SectionTitle>What Veritrace can and can&apos;t check</SectionTitle>
           <p className="mt-4 text-[14px] leading-[1.7] text-[var(--ink-2)]">
-            A text-in, web-search build can honestly check{" "}
-            <span className="text-[var(--ink-1)]">event/existence</span> and{" "}
-            <span className="text-[var(--ink-1)]">official-denial</span> claims from primary
-            sources. It <span className="text-[var(--ink-1)]">cannot</span> verify media-provenance,
-            synthetic-media, or origin-trace claims — there are no pixels, no reverse-image or
-            detector tooling — so those correctly resolve to{" "}
-            <span style={{ color: "var(--nei)" }}>Not Enough Evidence</span>. That refusal to guess
-            is the uncertainty-first principle working, not a failure.
+            Because Veritrace relies on text and web search, it can check claims documented in
+            online primary sources – such as events or official statements – but it cannot
+            authenticate media. It does not inspect images, video, or audio, run reverse-image
+            searches, or detect synthetic media, so media-provenance and manipulation claims resolve
+            to Not Enough Evidence.
           </p>
-        </section>
-
-        {/* Inspirations */}
-        <section className="mt-14">
-          <SectionTitle>Inspirations &amp; landscape</SectionTitle>
-          <p className="mt-4 text-[14px] leading-[1.7] text-[var(--ink-2)]">
-            VERITRACE sits next to a wider field of tools fighting fabrication — from AI-text
-            detectors to research-integrity screeners. These shaped how we think about surfacing
-            signal without forcing a verdict.
-          </p>
-          <div className="mt-6 flex flex-col gap-8">
-            {INSPIRATIONS.map((g) => (
-              <div key={g.group}>
-                <h3 className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--ink-3)]">
-                  {g.group}
-                </h3>
-                <p className="mt-2 text-[13px] leading-[1.6] text-[var(--ink-2)]">{g.blurb}</p>
-                <ul className="mt-4 grid gap-3 sm:grid-cols-2">
-                  {g.items.map((it) => (
-                    <li
-                      key={it.name}
-                      className="rounded-lg border border-[var(--line)] bg-[var(--panel)] px-4 py-3"
-                    >
-                      {it.href ? (
-                        <a
-                          href={it.href}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="font-display text-[14px] font-semibold transition-colors hover:underline"
-                          style={{ color: "var(--accent)" }}
-                        >
-                          {it.name} ↗
-                        </a>
-                      ) : (
-                        <span className="font-display text-[14px] font-semibold text-[var(--ink-1)]">
-                          {it.name}
-                        </span>
-                      )}
-                      <p className="mt-1.5 text-[12.5px] leading-[1.55] text-[var(--ink-2)]">
-                        {it.body}
-                      </p>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
         </section>
 
         {/* References */}
@@ -437,9 +324,6 @@ export default function MethodologyPage() {
         </section>
 
         <footer className="mt-14 border-t border-[var(--line)] pt-6">
-          <p className="font-mono text-[10.5px] uppercase tracking-[0.16em] text-[var(--ink-3)]">
-            VERITRACE · evidence graph · primary-source-first · the verdict is advisory
-          </p>
           <Link
             href="/"
             className="mt-3 inline-block font-mono text-[11px] uppercase tracking-[0.14em] transition-colors hover:underline"

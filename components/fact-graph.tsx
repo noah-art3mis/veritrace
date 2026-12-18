@@ -20,6 +20,8 @@ import {
 } from "./graph-nodes";
 import { circleNodeTypes, NodeDetail } from "./graph-circles";
 import { radialEdgeTypes } from "./radial-edges";
+import { spaceCardRows } from "@/lib/graph-to-flow";
+import { useGraphTransition } from "./use-graph-transition";
 import { useGraphAnchors } from "./use-graph-flow";
 import { useRadialAnchors } from "./use-radial-flow";
 import { useSpiralAnchors } from "./use-spiral-flow";
@@ -50,7 +52,7 @@ const RADIAL_SUGGEST_NODES = 60;
 const MIN_ZOOM_CARDS = 0.2;
 const MIN_ZOOM_CIRCLE = 0.04;
 
-// Three renderings of the same 4-layer graph: "cards" (default dagre lanes), "radial" (concentric
+// Three renderings of the same 4-layer graph: "cards" (default pyramid), "radial" (concentric
 // Constellation overview), and "spiral" (the depth-walk coil — the companion to depth mode).
 type ViewMode = "cards" | "radial" | "spiral";
 const isCircleView = (v: ViewMode) => v !== "cards";
@@ -77,15 +79,15 @@ function useReducedMotion(): boolean {
 // continuous fill without the dead time, while still coalescing a burst into a single reframe.
 const FIT_DEBOUNCE_MS = 160;
 const FIT_DURATION_MS = 260;
-function FitOnChange({ dep }: { dep: unknown }) {
+function FitOnChange({ dep, motion }: { dep: unknown; motion: boolean }) {
   const { fitView } = useReactFlow();
   useEffect(() => {
     const t = setTimeout(
-      () => fitView({ padding: 0.15, duration: FIT_DURATION_MS }),
-      FIT_DEBOUNCE_MS,
+      () => fitView({ padding: 0.15, duration: motion ? FIT_DURATION_MS : 0 }),
+      motion ? FIT_DEBOUNCE_MS : 0,
     );
     return () => clearTimeout(t);
-  }, [dep, fitView]);
+  }, [dep, fitView, motion]);
   return null;
 }
 
@@ -119,6 +121,14 @@ export default function FactGraphCanvas({
   // SSR snapshot is `true` (assume reduced) so the server never schedules animation frames.
   const reducedMotion = useReducedMotion();
   const motion = !reducedMotion;
+  const { canvas, capture, switching, fitRef } = useGraphTransition(motion);
+  function switchView(next: ViewMode) {
+    if (next !== view) capture();
+    setView(next);
+    setSuggested(true);
+    setPinnedId(null);
+    setHoveredId(null);
+  }
 
   // The depth→spiral default is set in the initial view state above. The canvas is keyed by run
   // (workbench remounts it per check), so a fresh run in depth mode opens straight on the spiral
@@ -132,6 +142,18 @@ export default function FactGraphCanvas({
   const flow = view === "spiral" ? spiralFlow : view === "radial" ? radialFlow : cardFlow;
   const { nodes, onNodesChange, settleNonce } = useForceLayout(flow, view, motion);
   const edges = flow.edges;
+  const pyramid = useMemo(
+    () =>
+      isCircle
+        ? null
+        : spaceCardRows(nodes, new Map(flow.anchors.map((a) => [a.id, a.anchorY - a.h / 2]))),
+    [nodes, flow, isCircle],
+  );
+  const displayNodes = pyramid?.nodes ?? nodes;
+  const fitKey =
+    isCircle && motion
+      ? settleNonce
+      : displayNodes.map((n) => n.measured?.height ?? n.initialHeight).join(",");
 
   const byId = useMemo(() => new Map(nodes.map((n) => [n.id, n as AppNode])), [nodes]);
   const peekNode = isCircle ? byId.get(hoveredId ?? pinnedId ?? "") : undefined;
@@ -156,16 +178,24 @@ export default function FactGraphCanvas({
       <InternalsContext.Provider value={showInternals}>
         <ReincludeContext.Provider value={onReinclude ?? null}>
           <ReactFlow
-            nodes={nodes}
-            onNodesChange={onNodesChange}
+            ref={canvas}
+            onInit={(instance) => {
+              fitRef.current = instance.fitView;
+            }}
+            nodes={displayNodes}
+            onNodesChange={
+              pyramid
+                ? (changes) => onNodesChange(changes.map(pyramid.toLayoutChange))
+                : onNodesChange
+            }
             edges={edges}
             nodeTypes={isCircle ? circleNodeTypes : nodeTypes}
-            edgeTypes={isCircle ? radialEdgeTypes : undefined}
+            edgeTypes={radialEdgeTypes}
             fitView
             fitViewOptions={{ padding: 0.15 }}
             minZoom={isCircle ? MIN_ZOOM_CIRCLE : MIN_ZOOM_CARDS}
             maxZoom={1.5}
-            onlyRenderVisibleElements
+            onlyRenderVisibleElements={!switching}
             nodesDraggable={!isCircle}
             proOptions={{ hideAttribution: true }}
             // vt-sim-active turns off the per-node CSS transform transition while physics owns
@@ -188,9 +218,8 @@ export default function FactGraphCanvas({
             }}
           >
             {/* Frame after the sim SETTLES (settleNonce), not on every node-count change mid-stream,
-              so a burst of evidence triggers one fitView once it comes to rest. Reduced motion has no
-              sim, so fall back to the node count. */}
-            <FitOnChange dep={motion ? `${view}:${settleNonce}` : `${view}:${nodes.length}`} />
+              so a burst of evidence triggers one fitView once it comes to rest. Static layouts refit when card heights change. */}
+            <FitOnChange motion={motion} dep={`${view}:${fitKey}`} />
             <Background variant={BackgroundVariant.Cross} gap={36} size={4} color="#18202c" />
             {/* The +/- zoom controls are desktop affordances; on touch you pinch-zoom, so they just
               add clutter on the scarce mobile first screen (#27). Hidden there, like the minimap. */}
@@ -201,8 +230,8 @@ export default function FactGraphCanvas({
               />
             )}
 
-            {/* Reading-order orientation for the left-to-right card flow (#25): name the four lanes
-              so SOURCE → CLAIMS → QUESTIONS → EVIDENCE is explicit. Cards view only (the circle
+            {/* Reading-order orientation for the top-down pyramid (#25): name the four tiers
+              so SOURCE → CLAIMS → QUESTIONS → EVIDENCE is explicit. Pyramid only (the circle
               views have no lanes); hidden on mobile where horizontal space is scarce. */}
             {!isCircle && !isMobile && (
               <Panel position="top-left" className="!m-2">
@@ -230,37 +259,30 @@ export default function FactGraphCanvas({
             )}
 
             <Panel position="top-right" className="!m-2 flex flex-col items-end gap-2">
-              <div className="flex items-center gap-2">
+              <div className="flex max-w-[calc(100vw-1rem)] flex-wrap items-center justify-end gap-2">
                 {suggestRadial && (
                   <button
-                    onClick={() => {
-                      setView("radial");
-                      setSuggested(true);
-                    }}
+                    onClick={() => switchView("radial")}
                     className="rounded-md border border-[var(--accent)]/50 bg-[var(--panel-2)] px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-[var(--accent)] shadow-lg hover:bg-[var(--line)]"
                   >
-                    ◎ big graph — try radial
+                    ◎ Large graph – try Radial
                   </button>
                 )}
-                {/* Three renderings of the same graph: Cards (dagre lanes), Radial (Constellation),
-                    Spiral (the depth-walk coil). A segmented control so all three are one tap away. */}
+                {/* Three renderings of the same graph: Pyramid (card tiers), Radial,
+                    Constellation (the depth-walk coil). A segmented control so all three are one tap away. */}
                 <div className="flex items-center overflow-hidden rounded-md border border-[var(--line)] shadow-lg">
                   {(
                     [
-                      ["cards", "▦ Cards"],
+                      ["cards", "△ Pyramid"],
                       ["radial", "◎ Radial"],
-                      ["spiral", "✺ Spiral"],
+                      ["spiral", "✺ Constellation"],
                     ] as const
                   ).map(([mode, label]) => (
                     <button
                       key={mode}
-                      onClick={() => {
-                        setView(mode);
-                        setSuggested(true);
-                        setPinnedId(null);
-                      }}
+                      onClick={() => switchView(mode)}
                       aria-pressed={view === mode}
-                      className={`px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider ${
+                      className={`px-1.5 sm:px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider ${
                         view === mode
                           ? "bg-[var(--line)] text-[var(--accent)]"
                           : "bg-[var(--panel-2)] text-[var(--ink-2)] hover:bg-[var(--line)]"

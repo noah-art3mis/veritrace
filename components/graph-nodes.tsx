@@ -37,8 +37,8 @@ export const WithholdVerdictContext = createContext(false);
 export const ReincludeContext = createContext<((claim: ClaimItem) => void) | null>(null);
 
 const handleStyle = { width: 7, height: 7, border: 0, background: "var(--ink-4)" };
-const IN = <Handle type="target" position={Position.Left} style={handleStyle} />;
-const OUT = <Handle type="source" position={Position.Right} style={handleStyle} />;
+const IN = <Handle type="target" position={Position.Top} style={handleStyle} />;
+const OUT = <Handle type="source" position={Position.Bottom} style={handleStyle} />;
 
 /* Forensic registration marks — corner ticks on the "exhibit" cards. */
 function Ticks() {
@@ -247,11 +247,11 @@ export function SourceCard({
     >
       <Ticks />
       <div className="mb-2.5 flex items-center justify-between px-1">
-        <Kicker>Source · Exhibit</Kicker>
+        <Kicker>Source</Kicker>
         {hideVerdict ? (
           <span
             className="font-mono text-[9px] uppercase tracking-[0.18em] text-[var(--ink-3)]"
-            title="Verdict withheld — read the evidence and reach your own conclusion"
+            title="Verdict withheld – read the evidence and decide for yourself"
           >
             verdict withheld
           </span>
@@ -310,7 +310,7 @@ export function ClaimCard({
           {internals && item.date && (
             <span
               className="font-mono text-[9px] tabular-nums text-[var(--ink-3)]"
-              title="Event date parsed from the source — bounds the retrieval window"
+              title="Event date from the source – sets the date range searched for evidence"
             >
               {item.date}
             </span>
@@ -327,7 +327,7 @@ export function ClaimCard({
       {internals && item.original && item.original.trim() !== item.text.trim() && (
         <p
           className="mt-1.5 font-mono text-[10px] leading-[1.5] text-[var(--ink-3)]"
-          title="Verbatim fragment from the source, before decontextualization"
+          title="Exact quote from the source, before rewriting into a standalone claim"
         >
           verbatim: “{item.original}”
         </p>
@@ -375,7 +375,7 @@ export function ClaimCard({
         <p
           className="mt-2 font-mono text-[9.5px] uppercase tracking-wider"
           style={{ color: VERDICT_META.conflicting.color }}
-          title="Specifics in the decontextualized claim not found in the source — verify they aren't over-specified."
+          title="Details in the rewritten claim not in the source – check they aren't overly specific"
         >
           ⚠ added detail: {item.injected.join(", ")}
         </p>
@@ -473,12 +473,9 @@ export function EvidenceCard({
       {withHandles && (
         <>
           {IN}
-          {/* When a question's evidence wraps into a grid, each card feeds its right neighbour
-              (the "comb" layout in graph-to-flow), so the right handle is a flow source. */}
-          <Handle type="source" id="flow-out" position={Position.Right} style={handleStyle} />
-          {/* Same-rank conflict overlay attaches here, not to the left/right flow handles. */}
-          <Handle type="source" id="conflict-out" position={Position.Top} style={handleStyle} />
-          <Handle type="target" id="conflict-in" position={Position.Bottom} style={handleStyle} />
+          <Handle type="source" id="flow-out" position={Position.Bottom} style={handleStyle} />
+          <Handle type="source" id="conflict-out" position={Position.Right} style={handleStyle} />
+          <Handle type="target" id="conflict-in" position={Position.Left} style={handleStyle} />
         </>
       )}
       <div className="mb-1.5 flex items-center gap-2">
@@ -520,7 +517,7 @@ export function EvidenceCard({
         {internals && item.stanceConfidence != null && (
           <span
             className="font-mono text-[9px] uppercase tracking-wider text-[var(--ink-3)]"
-            title="Classifier stance confidence — half the gate that lets evidence move a verdict"
+            title="How confident the model is in this stance. Evidence affects the verdict only if it takes a side, confidence is high enough, and source reliability is medium or high."
           >
             conf {Math.round(item.stanceConfidence * 100)}%
           </span>

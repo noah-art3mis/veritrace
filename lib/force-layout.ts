@@ -72,7 +72,6 @@ export function parentOf(node: AppNode, sourceId: string): string | null {
   }
 }
 
-const CARD_Y_JITTER = 12; // vertical break-symmetry for cards (x stays column-locked for #25)
 const RADIAL_JITTER = 8; // small slot perturbation for the radial constellation
 
 function cardRadius(type: AppNode["type"]): number {
@@ -80,11 +79,7 @@ function cardRadius(type: AppNode["type"]): number {
   return Math.max(s.w, s.h) / 2;
 }
 
-/**
- * Card anchors: x is the node's own dagre column centre (so lanes AND the evidence grid survive a
- * strong forceX), y is its dagre centre nudged by a deterministic jitter so vertical physics has
- * something asymmetric to settle from. Positions in is top-left (dagre); we return centres.
- */
+/** Convert top-left positions into centres without disturbing the pyramid tiers. */
 export function buildCardAnchors(
   nodes: AppNode[],
   positions: Map<string, NodePosition>,
@@ -102,7 +97,7 @@ export function buildCardAnchors(
       h: s.h,
       radius: cardRadius(n.type),
       anchorX: cx,
-      anchorY: cy + jitter(n.id, "y", CARD_Y_JITTER),
+      anchorY: cy,
       parentId: parentOf(n, sourceId),
     };
   });

@@ -443,7 +443,7 @@ export function SettingsPanel({
               />
               <span className={helpCls}>
                 follow each source&apos;s links toward the originating report instead of fanning out
-                · renders as the spiral view
+                · opens in Constellation
               </span>
             </div>
 

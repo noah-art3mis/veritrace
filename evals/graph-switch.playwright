@@ -1,0 +1,43 @@
+// On the sample workbench, run playwright-cli run-code --filename=evals/graph-switch.playwright
+async (page) => {
+  await page.setViewportSize({width:1500,height:960});
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  await page.reload();
+  const nodes=page.locator(".react-flow__node");
+  const evidence=page.getByTestId("rf__node-e1");
+  await evidence.waitFor();
+  await page.waitForTimeout(900);
+  const count=await nodes.count();
+  const radial=page.getByRole("button",{name:/Radial$/i});
+  for(const name of [/Radial$/i,/Constellation$/i,/Pyramid$/i]){
+    const start=await evidence.boundingBox();
+    await page.getByRole("button",{name}).click();
+    await page.waitForFunction(()=>document.querySelector('[data-id="e1"]')?.getAnimations().some(a=>a.playState==="running"));
+    if(await nodes.count()!==count)throw Error("Lost nodes during transition");
+    if(name.source==="Radial$"){
+      // Inspect a peripheral card, where scaling the positioning transform causes a large jump.
+      const center=await evidence.evaluate(el=>{
+        const animation=el.getAnimations()[0];
+        animation.currentTime=0;
+        const box=el.getBoundingClientRect();
+        return {x:box.x+box.width/2,y:box.y+box.height/2}
+      });
+      if(center.x<start.x||center.x>start.x+start.width||center.y<start.y||center.y>start.y+start.height)
+        throw Error("Evidence started outside its previous card");
+    }
+    await evidence.evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));
+  }
+  await radial.click();
+  await page.waitForTimeout(130);
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await page.waitForTimeout(160);
+  if(await evidence.evaluate(el=>el.getAnimations().length))throw Error("Motion did not stop");
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  await page.waitForTimeout(600);
+  await page.mouse.move(160,430);
+  await page.mouse.down();
+  await page.mouse.move(1450,430,{steps:8});
+  await page.mouse.up();
+  await page.waitForTimeout(280);
+  if(await nodes.count()===count)throw Error("Offscreen nodes still mounted after interrupting motion");
+}

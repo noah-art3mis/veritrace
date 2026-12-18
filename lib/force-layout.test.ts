@@ -77,20 +77,20 @@ describe("buildCardAnchors", () => {
     node("c1-q1", "question", { claimId: "c1" }),
     node("c1-q1-e1", "evidence", { questionId: "c1-q1" }),
   ];
-  // Top-left positions with strictly increasing x per depth (dagre LR), spaced far apart.
+  // Top-left positions for four pyramid tiers.
   const positions = new Map<string, NodePosition>([
     ["src", { x: 0, y: 100, width: 380 }],
-    ["c1", { x: 600, y: 100, width: 320 }],
-    ["c1-q1", { x: 1100, y: 100, width: 280 }],
-    ["c1-q1-e1", { x: 1600, y: 100, width: 320 }],
+    ["c1", { x: 600, y: 400, width: 320 }],
+    ["c1-q1", { x: 1100, y: 700, width: 280 }],
+    ["c1-q1-e1", { x: 1600, y: 1000, width: 320 }],
   ]);
 
-  it("keeps the SOURCE→CLAIM→QUESTION→EVIDENCE reading order on the x anchor (#25)", () => {
+  it("keeps the SOURCE→CLAIM→QUESTION→EVIDENCE reading order on the y anchor", () => {
     const a = buildCardAnchors(nodes, positions, SOURCE_ID);
-    const x = (id: string) => a.find((m) => m.id === id)!.anchorX;
-    expect(x("src")).toBeLessThan(x("c1"));
-    expect(x("c1")).toBeLessThan(x("c1-q1"));
-    expect(x("c1-q1")).toBeLessThan(x("c1-q1-e1"));
+    const y = (id: string) => a.find((m) => m.id === id)!.anchorY;
+    expect(y("src")).toBeLessThan(y("c1"));
+    expect(y("c1")).toBeLessThan(y("c1-q1"));
+    expect(y("c1-q1")).toBeLessThan(y("c1-q1-e1"));
   });
 
   it("anchors x to the node's own column centre (no horizontal jitter)", () => {
@@ -99,10 +99,10 @@ describe("buildCardAnchors", () => {
     expect(claim.anchorX).toBe(600 + 320 / 2); // top-left x + w/2
   });
 
-  it("jitters the y anchor within ±12 of the node centre", () => {
+  it("keeps the y anchor on the tier", () => {
     const a = buildCardAnchors(nodes, positions, SOURCE_ID);
     const claim = a.find((m) => m.id === "c1")!;
-    expect(Math.abs(claim.anchorY - (100 + 160 / 2))).toBeLessThanOrEqual(12);
+    expect(claim.anchorY).toBe(400 + 160 / 2);
   });
 
   it("derives radius from SIZES (max(w,h)/2)", () => {
