@@ -3,6 +3,8 @@
 import { useEffect } from "react";
 import {
   MODELS,
+  DEMO_MODELS,
+  isDemoModel,
   DEFAULT_MODEL,
   DEFAULT_CLAIMS,
   MIN_CLAIMS,
@@ -20,7 +22,6 @@ import {
   supportsTemperature,
   isWellFormedModelId,
   type ModelId,
-  type ModelInfo,
   type ExaCategory,
 } from "@/lib/run-config";
 
@@ -99,6 +100,15 @@ export const DEFAULT_SETTINGS: Settings = {
   withholdVerdict: false,
   showMinimap: true,
 };
+
+function modelOption(id: ModelId) {
+  const info = MODELS[id];
+  return (
+    <option key={id} value={id} className="font-mono">
+      {info.label} · ${info.inputCost} / ${info.outputCost}
+    </option>
+  );
+}
 
 const labelCls = "font-mono text-[9.5px] uppercase tracking-[0.22em] text-[var(--ink-3)]";
 const fieldCls =
@@ -220,25 +230,47 @@ export function SettingsPanel({
           {/* ── Model ───────────────────────────────────────────────── */}
           <Section title="Model">
             <div className="flex flex-col gap-1.5">
-              <label className={labelCls}>Model</label>
+              <label className={labelCls} htmlFor="model-picker">
+                Model
+              </label>
               <select
-                value={settings.model}
-                onChange={(e) => set("model", e.target.value as ModelId)}
+                id="model-picker"
+                aria-describedby="model-cost"
+                value={settings.customModel.trim() ? "" : settings.model}
+                onChange={(e) =>
+                  onChange({ ...settings, model: e.target.value as ModelId, customModel: "" })
+                }
                 className={fieldCls}
               >
-                {(Object.entries(MODELS) as [ModelId, ModelInfo][]).map(([id, info]) => (
-                  <option key={id} value={id} className="font-mono">
-                    {info.label} · ${info.inputCost}/${info.outputCost} per 1M
+                {settings.customModel.trim() && (
+                  <option value="" disabled>
+                    {settings.customModel.trim()}
                   </option>
+                )}
+                <optgroup label="Free demo">{DEMO_MODELS.map(modelOption)}</optgroup>
+                {(["OpenAI", "Anthropic"] as const).map((provider) => (
+                  <optgroup key={provider} label={provider + " · your OpenRouter key"}>
+                    {(Object.keys(MODELS) as ModelId[])
+                      .filter(
+                        (id) => !isDemoModel(id) && id.startsWith(provider.toLowerCase() + "/"),
+                      )
+                      .map(modelOption)}
+                  </optgroup>
                 ))}
               </select>
+              <span id="model-cost" className="font-mono text-[10px] text-[var(--ink-2)]">
+                USD per million input/output tokens. If you add a key, all models use it.
+              </span>
             </div>
 
             {/* Custom model — any gateway slug, overrides the dropdown when filled */}
             <div className="flex flex-col gap-1.5">
-              <label className={labelCls}>Custom model</label>
+              <label htmlFor="custom-model" className={labelCls}>
+                Custom model ID
+              </label>
               <input
                 type="text"
+                id="custom-model"
                 value={settings.customModel}
                 onChange={(e) => set("customModel", e.target.value)}
                 placeholder="creator/model · blank uses the dropdown"
@@ -250,8 +282,8 @@ export function SettingsPanel({
                 </span>
               ) : (
                 <span className={helpCls}>
-                  any OpenRouter slug (e.g. mistralai/mistral-large-3) — needs your own gateway key
-                  below; cost unknown, temperature inert
+                  Only Free demo models work without your OpenRouter key. Choose a model that
+                  supports tool calls.
                 </span>
               )}
             </div>
@@ -494,15 +526,19 @@ export function SettingsPanel({
           {/* ── API keys ────────────────────────────────────────────── */}
           <Section title="API keys">
             <div className="flex flex-col gap-1.5">
-              <label className={labelCls}>Optional · stored in this browser</label>
+              <label className={labelCls}>Stored in this browser</label>
               <div className="flex flex-col gap-2">
+                <label htmlFor="gateway-key" className="font-mono text-[10px] text-[var(--ink-2)]">
+                  OpenRouter API key (required outside Free demo)
+                </label>
                 <input
                   type="password"
                   autoComplete="off"
                   spellCheck={false}
                   value={settings.gatewayKey}
                   onChange={(e) => set("gatewayKey", e.target.value)}
-                  placeholder="OPENROUTER_API_KEY · blank uses server default"
+                  id="gateway-key"
+                  placeholder="OPENROUTER_API_KEY"
                   className={fieldCls}
                 />
                 <input

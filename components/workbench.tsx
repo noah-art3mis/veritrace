@@ -6,7 +6,13 @@ import RunReport from "./run-report";
 import { SettingsPanel, DEFAULT_SETTINGS, effectiveModel, type Settings } from "./settings-panel";
 import { RunErrorModal } from "./run-error-modal";
 import { useIsMobile } from "./use-is-mobile";
-import { DEFAULT_MODEL, MODELS, modelInfo, supportsTemperature } from "@/lib/run-config";
+import {
+  DEFAULT_MODEL,
+  EXA_CATEGORIES,
+  MODELS,
+  modelInfo,
+  supportsTemperature,
+} from "@/lib/run-config";
 import { MOCK_GRAPH } from "@/lib/mock-graph";
 import type { FactGraph, ClaimItem } from "@/lib/graph-types";
 import type { PipelineEvent } from "@/lib/pipeline/events";
@@ -34,6 +40,7 @@ function loadSettings(): Settings {
     // Settings persisted before ADR 0012 carry pre-gateway model ids (not gateway slugs),
     // which the API now rejects — reset those to the default rather than 400 every run.
     if (!(settings.model in MODELS)) settings.model = DEFAULT_MODEL;
+    if (settings.category && !EXA_CATEGORIES.includes(settings.category)) settings.category = "";
     return settings;
   } catch {
     return DEFAULT_SETTINGS;
@@ -75,7 +82,8 @@ export default function Workbench() {
   // Shown as a dismissible banner over the still-rendered graph, distinct from the fatal-error modal.
   const [warning, setWarning] = useState<string | null>(null);
   const [runId, setRunId] = useState(0);
-  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
+  const [savedSettings, setSettings] = useState<Settings | null>(null);
+  const settings = savedSettings ?? DEFAULT_SETTINGS;
   const [showSettings, setShowSettings] = useState(false);
   const isMobile = useIsMobile();
   // Mobile-only: collapse the input zone (textarea + examples + settings) so the evidence
@@ -95,12 +103,13 @@ export default function Workbench() {
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => setSettings(loadSettings()), []);
   useEffect(() => {
+    if (!savedSettings) return;
     try {
-      window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+      window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(savedSettings));
     } catch {
       /* storage unavailable (private mode / quota) — settings just won't persist */
     }
-  }, [settings]);
+  }, [savedSettings]);
 
   // The per-run config sent to both /api/check and /api/summary (model + BYO keys).
   function runConfig() {

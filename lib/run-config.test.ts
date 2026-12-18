@@ -30,7 +30,9 @@ describe("parseConfig defaults", () => {
 
 describe("parseConfig validation", () => {
   it("accepts a curated model", () => {
-    expect(parseConfig({ model: "anthropic/claude-opus-5" }).model).toBe("anthropic/claude-opus-5");
+    expect(parseConfig({ model: "anthropic/claude-sonnet-5.5" }).model).toBe(
+      "anthropic/claude-sonnet-5.5",
+    );
   });
 
   it("accepts an uncurated creator/model slug (custom gateway model)", () => {
@@ -186,6 +188,13 @@ describe("parseConfig depthMode", () => {
 });
 
 describe("parseConfig category", () => {
+  it("accepts publication and rejects retired Exa filters", () => {
+    expect(parseConfig({ category: "publication" }).category).toBe("publication");
+    for (const category of ["research paper", "pdf"]) {
+      expect(() => parseConfig({ category })).toThrow(/category/i);
+    }
+  });
+
   it("defaults category to no restriction", () => {
     expect(parseConfig({}).category).toBe("");
   });
@@ -215,13 +224,12 @@ describe("parseConfig preferFresh", () => {
 
 describe("supportsTemperature", () => {
   it("reports reasoning-only curated models as not supporting temperature", () => {
-    expect(supportsTemperature("anthropic/claude-opus-5")).toBe(false);
-    expect(supportsTemperature("openai/gpt-5.6-luna")).toBe(false);
+    expect(supportsTemperature("anthropic/claude-sonnet-5.5")).toBe(false);
+    expect(supportsTemperature("openai/gpt-6-luna")).toBe(false);
   });
 
   it("reports temperature-capable curated models as supporting it", () => {
-    expect(supportsTemperature("anthropic/claude-sonnet-5")).toBe(true);
-    expect(supportsTemperature("anthropic/claude-haiku-4.5")).toBe(true);
+    expect(supportsTemperature("deepseek/deepseek-v4-flash-0731")).toBe(true);
   });
 
   it("omits temperature for uncurated custom models (capabilities unknown)", () => {

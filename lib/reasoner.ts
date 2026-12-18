@@ -1,4 +1,4 @@
-import { MODELS, type RunConfig } from "./run-config";
+import { isDemoModel, type RunConfig } from "./run-config";
 import type { ReasoningProvider } from "./reasoner-types";
 import { createGateway } from "./gateway";
 import { createSemaphore } from "./semaphore";
@@ -33,18 +33,15 @@ export function createReasoner(config: RunConfig): ReasoningProvider {
 // server's env key. Throws a clear, surfaceable error instead of letting a missing key turn
 // into an opaque 401 from the gateway.
 //
-// SPEND GATE: the server's key pays only for curated models. parseConfig accepts any
-// well-formed custom slug (that's the day-one-models feature), so without this gate an
-// unauthenticated request could bill the most expensive model in the gateway catalog to the
-// server account — the registry whitelist used to be the bound, and this replaces it.
+// Only demo models can use the server key, even when another model is listed.
 export function resolveGatewayKey(
   config: Pick<RunConfig, "model" | "gatewayKey">,
   env: Record<string, string | undefined> = process.env,
 ): string {
   if (config.gatewayKey) return config.gatewayKey;
-  if (!(config.model in MODELS)) {
+  if (!isDemoModel(config.model)) {
     throw new Error(
-      `Custom model "${config.model}" requires your own gateway key — add it in Settings → API keys. The server's key only covers the curated model list.`,
+      "This model requires your OpenRouter key in Settings → API keys. Only GPT-6 Luna, Mistral 5 Nano and DeepSeek V4 Flash work without one.",
     );
   }
   const key = env.OPENROUTER_API_KEY;
