@@ -39,26 +39,16 @@ describe("spiralLayout", () => {
     }
   });
 
-  it("winds outward along an arm — radius grows from core → claim → question → evidence by hop", () => {
+  it("curls the question away from its claim and orders hops by distance from the question", () => {
     const p = spiralLayout(graph);
-    const radii = ["src", "c1", "q1", "e-hop0", "e-hop1", "e-hop2"].map((id) => p.get(id)!.radius);
-    for (let i = 1; i < radii.length; i++) {
-      expect(radii[i]).toBeGreaterThan(radii[i - 1]);
-    }
-  });
-
-  it("twists the arm — each evidence hop advances the angle (the pinwheel curl)", () => {
-    const p = spiralLayout(graph);
-    expect(p.get("e-hop1")!.angle).toBeGreaterThan(p.get("e-hop0")!.angle);
-    expect(p.get("e-hop2")!.angle).toBeGreaterThan(p.get("e-hop1")!.angle);
-  });
-
-  it("orders a question's evidence by walk hop (depth 0 nearest the centre)", () => {
-    const p = spiralLayout(graph);
-    // The coil visits evidence in hop order, so hop0 sits at a smaller radius than hop1 than hop2,
-    // regardless of the order they appear in graph.evidence.
-    expect(p.get("e-hop0")!.radius).toBeLessThan(p.get("e-hop1")!.radius);
-    expect(p.get("e-hop1")!.radius).toBeLessThan(p.get("e-hop2")!.radius);
+    const q = p.get("q1")!;
+    expect(q.angle).toBeGreaterThan(p.get("c1")!.angle);
+    const distances = [0, 1, 2].map((i) => {
+      const e = p.get("e-hop" + i)!;
+      return Math.hypot(e.x - q.x, e.y - q.y);
+    });
+    expect(distances[0]).toBeLessThan(distances[1]);
+    expect(distances[1]).toBeLessThan(distances[2]);
   });
 
   it("encodes layer as circle diameter (source largest → evidence smallest)", () => {
@@ -79,7 +69,9 @@ describe("spiralLayout", () => {
     };
     const p = spiralLayout(mixed);
     // hop0 has a finite depth and sorts before the undefined-depth (breadth) item.
-    expect(p.get("e-hop0")!.radius).toBeLessThan(p.get("e-none")!.radius);
+    const q = p.get("q1")!;
+    const distance = (id: string) => Math.hypot(p.get(id)!.x - q.x, p.get(id)!.y - q.y);
+    expect(distance("e-hop0")).toBeLessThan(distance("e-none"));
   });
 
   // --- The galaxy: one arm per claim ----------------------------------------------------------

@@ -1,3 +1,4 @@
+import { spiralLayout } from "./spiral-layout";
 import { describe, it, expect } from "vitest";
 import { radialLayout, buildRadialEdges, CIRCLE_DIAMETER } from "./radial-layout";
 import type { FactGraph, EvidenceItem } from "./graph-types";
@@ -56,12 +57,11 @@ describe("radialLayout", () => {
     expect(p.depth).toBe(0);
   });
 
-  it("orders rings by depth: source < claim < question < evidence", () => {
+  it("orders rings by depth: source < claim < question", () => {
     const pos = radialLayout(graph());
     const r = (id: string) => pos.get(id)!.radius;
     expect(r("src")).toBeLessThan(r("c1"));
     expect(r("c1")).toBeLessThan(r("c1-q1"));
-    expect(r("c1-q1")).toBeLessThan(r("c1-q1-e1"));
   });
 
   it("sizes circles by depth only", () => {
@@ -72,15 +72,14 @@ describe("radialLayout", () => {
     expect(pos.get("c1-q1-e1")!.diameter).toBe(CIRCLE_DIAMETER[3]);
   });
 
-  it("clusters evidence just outside its question, not flung to the rim (#107)", () => {
+  it("centres each evidence ring on its question", () => {
     const pos = radialLayout(graph());
-    const claimR = pos.get("c1")!.radius;
-    const qR = pos.get("c1-q1")!.radius;
-    const evR = pos.get("c1-q1-e1")!.radius;
-    // Evidence sits a SHORT hop beyond its question — closer to the question than the question is to
-    // its claim — so the parent→child spoke reads as proximity, not a long line to the outer ring.
-    expect(evR - qR).toBeGreaterThan(0); // still on a strictly outer ring (depth read intact)
-    expect(evR - qR).toBeLessThan(qR - claimR);
+    const q = pos.get("c1-q1")!;
+    const distances = [1, 2, 3].map((i) => {
+      const e = pos.get("c1-q1-e" + i)!;
+      return Math.hypot(e.x - q.x, e.y - q.y);
+    });
+    for (const d of distances) expect(d).toBeCloseTo(distances[0]);
   });
 
   it("fans a question's evidence tightly around the question's own angle (#107)", () => {
@@ -93,7 +92,7 @@ describe("radialLayout", () => {
     expect(Math.abs(mean - qAngle)).toBeLessThan(1e-9);
   });
 
-  it("allocates a wider angular wedge to the claim with more evidence (leaf-weighted)", () => {
+  it("spreads sibling evidence across distinct angles", () => {
     const pos = radialLayout(graph());
     const c1 = ["c1-q1-e1", "c1-q1-e2", "c1-q1-e3"].map((id) => pos.get(id)!.angle);
     const c2 = [pos.get("c2-q1-e1")!.angle];
@@ -159,3 +158,34 @@ describe("buildRadialEdges", () => {
     );
   });
 });
+
+for (const layout of [radialLayout, spiralLayout]) {
+  it(layout.name + " surrounds each question with its own sources even on a crowded branch", () => {
+    const g = graph();
+    g.questions = Array.from({ length: 12 }, (_, i) => ({ ...g.questions[i % 2], id: "q" + i }));
+    g.evidence = g.questions.flatMap((q) =>
+      Array.from({ length: 7 }, (_, i) => ev(q.id + "-" + i, q.id)),
+    );
+    const p = layout(g);
+    for (const q of g.questions) {
+      const parent = p.get(q.id)!;
+      const children = g.evidence.filter((e) => e.questionId === q.id).map((e) => p.get(e.id)!);
+      for (const child of children) {
+        const distance = (id: string) => Math.hypot(child.x - p.get(id)!.x, child.y - p.get(id)!.y);
+        for (const other of g.questions)
+          if (other !== q) expect(distance(q.id)).toBeLessThan(distance(other.id));
+        for (const sibling of children)
+          if (child !== sibling)
+            expect(Math.hypot(child.x - sibling.x, child.y - sibling.y)).toBeGreaterThan(
+              child.diameter,
+            );
+      }
+      const offsets = children.map(
+        (c) =>
+          (c.x - parent.x) * Math.cos(parent.angle) + (c.y - parent.y) * Math.sin(parent.angle),
+      );
+      expect(Math.min(...offsets)).toBeLessThan(0);
+      expect(Math.max(...offsets)).toBeGreaterThan(0);
+    }
+  });
+}

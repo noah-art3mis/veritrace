@@ -20,6 +20,7 @@ import {
 } from "./graph-nodes";
 import { circleNodeTypes, NodeDetail } from "./graph-circles";
 import { radialEdgeTypes } from "./radial-edges";
+import { spaceCardRows } from "@/lib/graph-to-flow";
 import { useGraphAnchors } from "./use-graph-flow";
 import { useRadialAnchors } from "./use-radial-flow";
 import { useSpiralAnchors } from "./use-spiral-flow";
@@ -50,7 +51,7 @@ const RADIAL_SUGGEST_NODES = 60;
 const MIN_ZOOM_CARDS = 0.2;
 const MIN_ZOOM_CIRCLE = 0.04;
 
-// Three renderings of the same 4-layer graph: "cards" (default dagre lanes), "radial" (concentric
+// Three renderings of the same 4-layer graph: "cards" (default pyramid), "radial" (concentric
 // Constellation overview), and "spiral" (the depth-walk coil — the companion to depth mode).
 type ViewMode = "cards" | "radial" | "spiral";
 const isCircleView = (v: ViewMode) => v !== "cards";
@@ -132,6 +133,18 @@ export default function FactGraphCanvas({
   const flow = view === "spiral" ? spiralFlow : view === "radial" ? radialFlow : cardFlow;
   const { nodes, onNodesChange, settleNonce } = useForceLayout(flow, view, motion);
   const edges = flow.edges;
+  const pyramid = useMemo(
+    () =>
+      isCircle
+        ? null
+        : spaceCardRows(nodes, new Map(flow.anchors.map((a) => [a.id, a.anchorY - a.h / 2]))),
+    [nodes, flow, isCircle],
+  );
+  const displayNodes = pyramid?.nodes ?? nodes;
+  const fitKey =
+    isCircle && motion
+      ? settleNonce
+      : displayNodes.map((n) => n.measured?.height ?? n.initialHeight).join(",");
 
   const byId = useMemo(() => new Map(nodes.map((n) => [n.id, n as AppNode])), [nodes]);
   const peekNode = isCircle ? byId.get(hoveredId ?? pinnedId ?? "") : undefined;
@@ -156,11 +169,15 @@ export default function FactGraphCanvas({
       <InternalsContext.Provider value={showInternals}>
         <ReincludeContext.Provider value={onReinclude ?? null}>
           <ReactFlow
-            nodes={nodes}
-            onNodesChange={onNodesChange}
+            nodes={displayNodes}
+            onNodesChange={
+              pyramid
+                ? (changes) => onNodesChange(changes.map(pyramid.toLayoutChange))
+                : onNodesChange
+            }
             edges={edges}
             nodeTypes={isCircle ? circleNodeTypes : nodeTypes}
-            edgeTypes={isCircle ? radialEdgeTypes : undefined}
+            edgeTypes={radialEdgeTypes}
             fitView
             fitViewOptions={{ padding: 0.15 }}
             minZoom={isCircle ? MIN_ZOOM_CIRCLE : MIN_ZOOM_CARDS}
@@ -188,9 +205,8 @@ export default function FactGraphCanvas({
             }}
           >
             {/* Frame after the sim SETTLES (settleNonce), not on every node-count change mid-stream,
-              so a burst of evidence triggers one fitView once it comes to rest. Reduced motion has no
-              sim, so fall back to the node count. */}
-            <FitOnChange dep={motion ? `${view}:${settleNonce}` : `${view}:${nodes.length}`} />
+              so a burst of evidence triggers one fitView once it comes to rest. Static layouts refit when card heights change. */}
+            <FitOnChange dep={`${view}:${fitKey}`} />
             <Background variant={BackgroundVariant.Cross} gap={36} size={4} color="#18202c" />
             {/* The +/- zoom controls are desktop affordances; on touch you pinch-zoom, so they just
               add clutter on the scarce mobile first screen (#27). Hidden there, like the minimap. */}
@@ -201,8 +217,8 @@ export default function FactGraphCanvas({
               />
             )}
 
-            {/* Reading-order orientation for the left-to-right card flow (#25): name the four lanes
-              so SOURCE → CLAIMS → QUESTIONS → EVIDENCE is explicit. Cards view only (the circle
+            {/* Reading-order orientation for the top-down pyramid (#25): name the four tiers
+              so POST → CLAIMS → QUESTIONS → EVIDENCE is explicit. Pyramid only (the circle
               views have no lanes); hidden on mobile where horizontal space is scarce. */}
             {!isCircle && !isMobile && (
               <Panel position="top-left" className="!m-2">
@@ -242,12 +258,12 @@ export default function FactGraphCanvas({
                     ◎ big graph — try radial
                   </button>
                 )}
-                {/* Three renderings of the same graph: Cards (dagre lanes), Radial (Constellation),
+                {/* Three renderings of the same graph: Pyramid (card tiers), Radial (Constellation),
                     Spiral (the depth-walk coil). A segmented control so all three are one tap away. */}
                 <div className="flex items-center overflow-hidden rounded-md border border-[var(--line)] shadow-lg">
                   {(
                     [
-                      ["cards", "▦ Cards"],
+                      ["cards", "△ Pyramid"],
                       ["radial", "◎ Radial"],
                       ["spiral", "✺ Spiral"],
                     ] as const

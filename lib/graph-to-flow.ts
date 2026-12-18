@@ -1,5 +1,5 @@
 import dagre from "@dagrejs/dagre";
-import type { Node, Edge } from "@xyflow/react";
+import type { Node, Edge, NodeChange } from "@xyflow/react";
 import type {
   FactGraph,
   SourceTextItem,
@@ -47,16 +47,6 @@ export function buildNodes(graph: FactGraph): AppNode[] {
   return nodes;
 }
 
-/**
- * The structural + comb edges that dagre ranks on and the canvas draws (everything EXCEPT
- * the conflict overlay, which rides dedicated handles and must not perturb the layout).
- *
- * Evidence under one question wraps into a grid of EV_COLS columns (see computeLayout). Fanning
- * every card out from the question would force edges to the inner columns to cross their
- * sibling cards — they only reach a left-edge handle that sits *behind* other cards. Instead
- * wire each row as a "comb": the question feeds the row's leftmost card, and each remaining
- * card hangs off its left neighbour's right handle, so every edge joins adjacent cards only.
- */
 // Structural chrome stays a neutral hue until a claim resolves; once it has a verdict the
 // connectors INTO and OUT OF that claim take the verdict colour, so the green/red/amber/grey
 // reading propagates along source → claim → question, not just sitting in the badges (#24). Red,
@@ -124,16 +114,12 @@ export function buildFlowEdges(graph: FactGraph): Edge[] {
       },
     });
   }
-  for (const row of evidenceRows(graph)) {
-    row.forEach((ev, i) => {
-      const fromQuestion = i === 0;
-      edges.push(
-        stanceEdge(
-          fromQuestion ? ev.questionId : row[i - 1].id,
-          ev,
-          fromQuestion ? undefined : "flow-out",
-        ),
-      );
+  // Each question feeds its first row directly. Wrapped cards connect
+  // vertically to the card above so edges never run through a sibling.
+  for (const group of groupBy(graph.evidence, (e) => e.questionId).values()) {
+    group.forEach((ev, i) => {
+      const above = group[i - EV_COLS];
+      edges.push(stanceEdge(above?.id ?? ev.questionId, ev, above ? "flow-out" : undefined));
     });
   }
   return edges;
@@ -158,7 +144,7 @@ export function graphToFlow(graph: FactGraph): { nodes: AppNode[]; edges: Edge[]
 }
 
 /** Bucket items by a derived key, preserving insertion order within each bucket. */
-function groupBy<T>(items: T[], key: (item: T) => string): Map<string, T[]> {
+export function groupBy<T>(items: T[], key: (item: T) => string): Map<string, T[]> {
   const map = new Map<string, T[]>();
   for (const item of items) {
     const bucket = map.get(key(item)) ?? [];
@@ -175,21 +161,6 @@ function groupEvidenceByClaim(graph: FactGraph): Map<string, EvidenceItem[]> {
     graph.evidence.filter((e) => claimOfQuestion.has(e.questionId)),
     (e) => claimOfQuestion.get(e.questionId)!,
   );
-}
-
-/** Evidence grouped by question and chunked into the same rows the grid layout draws. */
-function evidenceRows(graph: FactGraph): EvidenceItem[][] {
-  const byQuestion = new Map<string, EvidenceItem[]>();
-  for (const ev of graph.evidence) {
-    const bucket = byQuestion.get(ev.questionId) ?? [];
-    bucket.push(ev);
-    byQuestion.set(ev.questionId, bucket);
-  }
-  const rows: EvidenceItem[][] = [];
-  for (const evs of byQuestion.values()) {
-    for (let i = 0; i < evs.length; i += EV_COLS) rows.push(evs.slice(i, i + EV_COLS));
-  }
-  return rows;
 }
 
 /** A stance-coloured, labelled flow edge into an evidence card (comb wiring). */
@@ -247,8 +218,8 @@ export function conflictEdges(graph: FactGraph): Edge[] {
       id: `conflict-${claimId}`,
       source: a.id,
       target: b.id,
-      // The left/right handles carry the structural comb flow. Conflict links join siblings
-      // in the same rank, so they ride dedicated top/bottom handles instead.
+      // The top/bottom handles carry the structural comb flow. Conflict links join siblings
+      // in the same rank, so they ride dedicated side handles instead.
       sourceHandle: "conflict-out",
       targetHandle: "conflict-in",
       type: "smoothstep",
@@ -273,13 +244,10 @@ export function conflictEdges(graph: FactGraph): Edge[] {
   return edges;
 }
 
-// Evidence ("sources") is the populous rank: in a pure LR layout every source under a
-// question stacks into one column, so the graph's height grows with source count and fitView
-// zooms everything down. We wrap each question's evidence into EV_COLS columns — dagre ranks a
-// single virtual "row" node per chunk (so vertical spacing stays correct), then we expand each
-// row into its side-by-side cards. Height scales with rows, not raw source count.
+// Keep each question's sources in a grid under that question.
 const EV_COLS = 4;
 const EV_COL_GAP = 24;
+const ROW_GAP = 96;
 
 /** A laid-out position + width for one node, keyed by node id in the returned map. */
 export interface NodePosition {
@@ -296,7 +264,7 @@ export interface NodePosition {
 export function computeLayout(nodes: AppNode[], edges: Edge[]): Map<string, NodePosition> {
   const g = new dagre.graphlib.Graph();
   g.setDefaultEdgeLabel(() => ({}));
-  g.setGraph({ rankdir: "LR", nodesep: 26, ranksep: 96, marginx: 48, marginy: 48 });
+  g.setGraph({ rankdir: "TB", nodesep: 26, ranksep: ROW_GAP, marginx: 48, marginy: 48 });
 
   const evidenceIds = new Set(nodes.filter((n) => n.type === "evidence").map((n) => n.id));
   const nonEvidence = nodes.filter((n) => n.type !== "evidence");
@@ -311,44 +279,51 @@ export function computeLayout(nodes: AppNode[], edges: Edge[]): Map<string, Node
     g.setEdge(e.source, e.target);
   }
 
-  // Group evidence by question, then chunk into rows of EV_COLS. Each row is one dagre node.
+  // Each question owns one block. Reserve only the columns it uses.
   const evSize = SIZES.evidence;
-  const rowWidth = evSize.w * EV_COLS + EV_COL_GAP * (EV_COLS - 1);
-  const byQuestion = new Map<string, EvidenceNode[]>();
-  for (const n of nodes) {
-    if (n.type !== "evidence") continue;
-    const qId = n.data.item.questionId;
-    const bucket = byQuestion.get(qId) ?? [];
-    bucket.push(n);
-    byQuestion.set(qId, bucket);
-  }
-  const rows: { id: string; members: EvidenceNode[] }[] = [];
-  for (const [qId, evs] of byQuestion) {
-    for (let i = 0; i < evs.length; i += EV_COLS) {
-      const id = `evrow-${qId}-${i / EV_COLS}`;
-      rows.push({ id, members: evs.slice(i, i + EV_COLS) });
-      g.setNode(id, { width: rowWidth, height: evSize.h });
-      g.setEdge(qId, id);
-    }
-  }
+  const groups = groupBy(
+    nodes.filter((n): n is EvidenceNode => n.type === "evidence"),
+    (n) => n.data.item.questionId,
+  );
+  for (const [qId, members] of groups) {
+    const cols = Math.min(EV_COLS, members.length);
 
+    const id = "grid-" + qId;
+    g.setNode(id, {
+      width: cols * (evSize.w + EV_COL_GAP) - EV_COL_GAP,
+      height: evSize.h,
+    });
+    g.setEdge(qId, id);
+  }
   dagre.layout(g);
 
   const positions = new Map<string, NodePosition>();
   for (const n of nonEvidence) {
-    const s = SIZES[n.type];
-    const p = g.node(n.id);
-    positions.set(n.id, { x: p.x - s.w / 2, y: p.y - s.h / 2, width: s.w });
+    const { w, h } = SIZES[n.type];
+    const { x, y } = g.node(n.id);
+    positions.set(n.id, { x: x - w / 2, y: y - h / 2, width: w });
   }
-  for (const row of rows) {
-    const p = g.node(row.id);
-    const left = p.x - rowWidth / 2;
-    const top = p.y - evSize.h / 2;
-    row.members.forEach((n, i) => {
-      positions.set(n.id, { x: left + i * (evSize.w + EV_COL_GAP), y: top, width: evSize.w });
+  // Dagre orders the branches. Pull the claim tier in toward the apex
+  // so wide evidence grids don't stretch it to the width of the base.
+  const claims = nonEvidence
+    .filter((n) => n.type === "claim")
+    .sort((a, b) => g.node(a.id).x - g.node(b.id).x);
+  const root = nonEvidence.find((n) => n.type === "source")!;
+  const center = g.node(root.id).x;
+  claims.forEach((n, i) => {
+    const pos = positions.get(n.id)!;
+    pos.x = center + (i - (claims.length - 1) / 2) * (pos.width + 26) - pos.width / 2;
+  });
+  for (const [qId, members] of groups) {
+    const block = g.node("grid-" + qId);
+    members.forEach((n, i) => {
+      positions.set(n.id, {
+        x: block.x - block.width / 2 + (i % EV_COLS) * (evSize.w + EV_COL_GAP),
+        y: block.y - block.height / 2 + Math.floor(i / EV_COLS) * (evSize.h + ROW_GAP),
+        width: evSize.w,
+      });
     });
   }
-
   return positions;
 }
 
@@ -366,5 +341,39 @@ export function positionNode(n: AppNode, pos?: NodePosition): AppNode {
     initialWidth: pos.width,
     initialHeight: SIZES[n.type].h,
     style: { width: pos.width },
+  };
+}
+
+// Use the original tier to group siblings even when the user drags a card.
+// Extra height in a long post or expanded detail shifts every lower tier.
+export function spaceCardRows(nodes: AppNode[], tops: Map<string, number>) {
+  const overflow = new Map<number, number>();
+  for (const n of nodes) {
+    const top = tops.get(n.id);
+    if (top === undefined) continue;
+    const extra = (n.measured?.height ?? 0) - SIZES[n.type].h;
+    overflow.set(top, Math.max(overflow.get(top) ?? 0, extra));
+  }
+  let shift = 0;
+  for (const top of [...overflow.keys()].sort((a, b) => a - b)) {
+    const extra = overflow.get(top)!;
+    overflow.set(top, shift);
+    shift += extra;
+  }
+  const offset = (id: string) => overflow.get(tops.get(id)!) ?? 0;
+  return {
+    nodes: nodes.map((n) => {
+      const dy = offset(n.id);
+      return dy ? { ...n, position: { ...n.position, y: n.position.y + dy } } : n;
+    }),
+    // Drag events are absolute display coordinates. Store them in the
+    // unshifted layout so the next render applies the offset exactly once.
+    toLayoutChange(change: NodeChange<AppNode>): NodeChange<AppNode> {
+      if (change.type !== "position" || !change.position) return change;
+      return {
+        ...change,
+        position: { ...change.position, y: change.position.y - offset(change.id) },
+      };
+    },
   };
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { graphToFlow, conflictEdges } from "./graph-to-flow";
+import { graphToFlow, conflictEdges, spaceCardRows } from "./graph-to-flow";
 import type { FactGraph, EvidenceItem } from "./graph-types";
 import { STANCE_META, VERDICT_META } from "./visuals";
 
@@ -68,11 +68,17 @@ describe("graphToFlow nodes", () => {
     }
   });
 
-  it("lays claims out to the right of the source (rankdir LR)", () => {
+  it("centres the post above the claims, questions and evidence", () => {
     const { nodes } = graphToFlow(graph());
     const src = nodes.find((n) => n.id === "src")!;
     const c1 = nodes.find((n) => n.id === "c1")!;
-    expect(c1.position.x).toBeGreaterThan(src.position.x);
+    const c2 = nodes.find((n) => n.id === "c2")!;
+    const center = (n: typeof c1) => n.position.x + n.width! / 2;
+    expect(center(src)).toBeCloseTo((center(c1) + center(c2)) / 2);
+    for (const edge of graphToFlow(graph()).edges) {
+      const y = (id: string) => nodes.find((n) => n.id === id)!.position.y;
+      expect(y(edge.target)).toBeGreaterThan(y(edge.source));
+    }
   });
 });
 
@@ -282,24 +288,16 @@ describe("graphToFlow evidence wrapping", () => {
     expect(rows.size).toBe(2);
   });
 
-  it("wires each wrapped row as a comb so edges never cross sibling cards", () => {
-    // 5 evidence, 4 columns => row0 = [e0..e3], row1 = [e4]. The question feeds each row's
-    // leftmost card; the rest of a row hang off their left neighbour's right (flow-out) handle,
-    // so every edge joins adjacent cards instead of fanning across the grid into a buried handle.
+  it("wires each wrapped column as a comb so edges never cross sibling cards", () => {
     const { edges } = graphToFlow(manyEvidenceGraph(5));
     const evEdges = edges.filter((e) => e.target.startsWith("c1-q1-e"));
-    // Every source still gets exactly one incoming stance edge — coverage is unchanged.
-    expect(evEdges).toHaveLength(5);
-    expect(new Set(evEdges.map((e) => e.target)).size).toBe(5);
-
-    const fromQuestion = evEdges.filter((e) => e.source === "c1-q1");
-    expect(fromQuestion.map((e) => e.target).sort()).toEqual(["c1-q1-e0", "c1-q1-e4"]);
-    for (const e of fromQuestion) expect(e.sourceHandle).toBeUndefined();
-
-    // Inner cards of row0 chain off the previous card via its right-side flow handle.
-    const chained = evEdges.filter((e) => e.source !== "c1-q1");
-    expect(chained.map((e) => e.source).sort()).toEqual(["c1-q1-e0", "c1-q1-e1", "c1-q1-e2"]);
-    for (const e of chained) expect(e.sourceHandle).toBe("flow-out");
+    expect(evEdges.filter((e) => e.source === "c1-q1").map((e) => e.target)).toEqual(
+      [0, 1, 2, 3].map((i) => "c1-q1-e" + i),
+    );
+    expect(evEdges.find((e) => e.target === "c1-q1-e4")).toMatchObject({
+      source: "c1-q1-e0",
+      sourceHandle: "flow-out",
+    });
   });
 
   it("labels every comb edge with the target card's stance", () => {
@@ -322,5 +320,36 @@ describe("graphToFlow degenerate inputs", () => {
     });
     expect(nodes).toHaveLength(1);
     expect(edges).toHaveLength(0);
+  });
+});
+
+describe("pyramid tiers", () => {
+  it("keeps claims inside a broad evidence base and aligns grids with different row counts", () => {
+    const g = graph();
+    g.evidence.push(
+      ...Array.from({ length: 5 }, (_, i) => ({ ...g.evidence[0], id: "extra" + i })),
+    );
+    const { nodes } = graphToFlow(g);
+    const pos = (id: string) => nodes.find((n) => n.id === id)!.position;
+    expect(pos("c1-q1-e1").y).toEqual(pos("c2-q1-e1").y);
+    expect(Math.abs(pos("c1").x - pos("c2").x)).toBeLessThan(2 * 320);
+  });
+  it("moves lower tiers below a tall measured post", () => {
+    const { nodes } = graphToFlow(graph());
+    const src = nodes.find((n) => n.type === "source")!;
+    src.measured = { height: 700 };
+    const adjusted = spaceCardRows(nodes, new Map(nodes.map((n) => [n.id, n.position.y])));
+    const claim = adjusted.nodes.find((n) => n.type === "claim")!;
+    const moved = adjusted.toLayoutChange({
+      type: "position",
+      id: claim.id,
+      position: { x: 123, y: claim.position.y },
+    });
+    expect(moved).toMatchObject({
+      position: { x: 123, y: nodes.find((n) => n.id === claim.id)!.position.y },
+    });
+    expect(adjusted.nodes.find((n) => n.type === "claim")!.position.y).toBeGreaterThan(
+      src.position.y + 700,
+    );
   });
 });

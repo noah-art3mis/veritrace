@@ -16,6 +16,7 @@ const ZOOM_FADE_END = 0.95;
 
 interface RadialLabelData {
   label?: string;
+  stance?: boolean;
   color?: string;
 }
 
@@ -31,7 +32,14 @@ export function RadialLabelEdge({
   // s.transform is [x, y, zoom]; subscribing re-renders the edge as the viewport zooms.
   const zoom = useStore((s) => s.transform[2]);
   const [path, labelX, labelY] = getStraightPath({ sourceX, sourceY, targetX, targetY });
+  // Place stance text outside the evidence dot. Keep conflict labels on
+  // their chord. Midpoint labels cover the question on short spokes.
+  const angle = Math.atan2(targetY - sourceY, targetX - sourceX);
   const d = (data ?? {}) as RadialLabelData;
+  const stance = d.stance;
+  const x = stance ? targetX + Math.cos(angle) * 24 : labelX;
+  const y = stance ? targetY + Math.sin(angle) * 24 : labelY;
+  const align = stance ? -50 * (1 - Math.cos(angle)) : -50;
   const opacity = Math.max(
     0,
     Math.min(1, (zoom - ZOOM_FADE_START) / (ZOOM_FADE_END - ZOOM_FADE_START)),
@@ -46,7 +54,7 @@ export function RadialLabelEdge({
             className="nodrag nopan"
             style={{
               position: "absolute",
-              transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
+              transform: `translate(${align}%, -50%) translate(${x}px, ${y}px)`,
               opacity,
               pointerEvents: "none",
               background: "#0b0e15",
@@ -68,5 +76,5 @@ export function RadialLabelEdge({
   );
 }
 
-// Registered only for the radial view (the card view keeps React Flow's default labelled edges).
+// Keep registered while React Flow retires the previous view’s edges.
 export const radialEdgeTypes = { radialLabel: RadialLabelEdge };

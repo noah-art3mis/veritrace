@@ -37,8 +37,8 @@ export const WithholdVerdictContext = createContext(false);
 export const ReincludeContext = createContext<((claim: ClaimItem) => void) | null>(null);
 
 const handleStyle = { width: 7, height: 7, border: 0, background: "var(--ink-4)" };
-const IN = <Handle type="target" position={Position.Left} style={handleStyle} />;
-const OUT = <Handle type="source" position={Position.Right} style={handleStyle} />;
+const IN = <Handle type="target" position={Position.Top} style={handleStyle} />;
+const OUT = <Handle type="source" position={Position.Bottom} style={handleStyle} />;
 
 /* Forensic registration marks — corner ticks on the "exhibit" cards. */
 function Ticks() {
@@ -473,12 +473,9 @@ export function EvidenceCard({
       {withHandles && (
         <>
           {IN}
-          {/* When a question's evidence wraps into a grid, each card feeds its right neighbour
-              (the "comb" layout in graph-to-flow), so the right handle is a flow source. */}
-          <Handle type="source" id="flow-out" position={Position.Right} style={handleStyle} />
-          {/* Same-rank conflict overlay attaches here, not to the left/right flow handles. */}
-          <Handle type="source" id="conflict-out" position={Position.Top} style={handleStyle} />
-          <Handle type="target" id="conflict-in" position={Position.Bottom} style={handleStyle} />
+          <Handle type="source" id="flow-out" position={Position.Bottom} style={handleStyle} />
+          <Handle type="source" id="conflict-out" position={Position.Right} style={handleStyle} />
+          <Handle type="target" id="conflict-in" position={Position.Left} style={handleStyle} />
         </>
       )}
       <div className="mb-1.5 flex items-center gap-2">
