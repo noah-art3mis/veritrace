@@ -273,31 +273,27 @@ describe("graphToFlow evidence wrapping", () => {
     return g;
   }
 
-  it("wraps a question's evidence into four columns instead of one tall stack", () => {
-    const { nodes } = graphToFlow(manyEvidenceGraph(4));
-    const cols = new Set(
-      nodes.filter((n) => n.type === "evidence").map((n) => Math.round(n.position.x)),
-    );
-    expect(cols.size).toBe(4);
-  });
-
-  it("groups evidence side by side on shared rows to keep the column short", () => {
-    const ev = graphToFlow(manyEvidenceGraph(8)).nodes.filter((n) => n.type === "evidence");
-    const rows = new Set(ev.map((n) => Math.round(n.position.y)));
-    // 8 evidence in 4 columns => 2 rows, not 8.
-    expect(rows.size).toBe(2);
-  });
-
-  it("wires each wrapped column as a comb so edges never cross sibling cards", () => {
-    const { edges } = graphToFlow(manyEvidenceGraph(5));
-    const evEdges = edges.filter((e) => e.target.startsWith("c1-q1-e"));
-    expect(evEdges.filter((e) => e.source === "c1-q1").map((e) => e.target)).toEqual(
-      [0, 1, 2, 3].map((i) => "c1-q1-e" + i),
-    );
-    expect(evEdges.find((e) => e.target === "c1-q1-e4")).toMatchObject({
-      source: "c1-q1-e0",
-      sourceHandle: "flow-out",
-    });
+  it.each([
+    [1, 1, 1],
+    [2, 1, 2],
+    [3, 2, 2],
+    [5, 2, 3],
+    [8, 2, 4],
+  ])("stacks %i sources in %i columns and %i rows", (count, columns, rows) => {
+    const { nodes, edges } = graphToFlow(manyEvidenceGraph(count));
+    const cards = nodes.filter((n) => n.type === "evidence");
+    expect(new Set(cards.map((n) => n.position.x)).size).toBe(columns);
+    expect(new Set(cards.map((n) => n.position.y)).size).toBe(rows);
+    for (const [i, card] of cards.entries()) {
+      const above = cards[i - columns];
+      const edge = edges.find((e) => e.target === card.id)!;
+      expect(edge.source).toBe(above?.id ?? "c1-q1");
+      if (above) {
+        expect(edge.sourceHandle).toBe("flow-out");
+        expect(above.position.x).toBe(card.position.x);
+        expect(above.position.y).toBeLessThan(card.position.y);
+      }
+    }
   });
 
   it("labels every comb edge with the target card's stance", () => {

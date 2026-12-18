@@ -117,8 +117,9 @@ export function buildFlowEdges(graph: FactGraph): Edge[] {
   // Each question feeds its first row directly. Wrapped cards connect
   // vertically to the card above so edges never run through a sibling.
   for (const group of groupBy(graph.evidence, (e) => e.questionId).values()) {
+    const columns = evidenceColumns(group.length);
     group.forEach((ev, i) => {
-      const above = group[i - EV_COLS];
+      const above = group[i - columns];
       edges.push(stanceEdge(above?.id ?? ev.questionId, ev, above ? "flow-out" : undefined));
     });
   }
@@ -245,7 +246,9 @@ export function conflictEdges(graph: FactGraph): Edge[] {
 }
 
 // Keep each question's sources in a grid under that question.
-const EV_COLS = 4;
+function evidenceColumns(count: number) {
+  return count <= 2 ? 1 : 2;
+}
 const EV_COL_GAP = 24;
 const ROW_GAP = 96;
 
@@ -286,7 +289,7 @@ export function computeLayout(nodes: AppNode[], edges: Edge[]): Map<string, Node
     (n) => n.data.item.questionId,
   );
   for (const [qId, members] of groups) {
-    const cols = Math.min(EV_COLS, members.length);
+    const cols = evidenceColumns(members.length);
 
     const id = "grid-" + qId;
     g.setNode(id, {
@@ -315,11 +318,12 @@ export function computeLayout(nodes: AppNode[], edges: Edge[]): Map<string, Node
     pos.x = center + (i - (claims.length - 1) / 2) * (pos.width + 26) - pos.width / 2;
   });
   for (const [qId, members] of groups) {
+    const columns = evidenceColumns(members.length);
     const block = g.node("grid-" + qId);
     members.forEach((n, i) => {
       positions.set(n.id, {
-        x: block.x - block.width / 2 + (i % EV_COLS) * (evSize.w + EV_COL_GAP),
-        y: block.y - block.height / 2 + Math.floor(i / EV_COLS) * (evSize.h + ROW_GAP),
+        x: block.x - block.width / 2 + (i % columns) * (evSize.w + EV_COL_GAP),
+        y: block.y - block.height / 2 + Math.floor(i / columns) * (evSize.h + ROW_GAP),
         width: evSize.w,
       });
     });
