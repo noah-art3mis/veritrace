@@ -222,8 +222,7 @@ describe("supportsTemperature", () => {
   });
 
   it("reports temperature-capable curated models as supporting it", () => {
-    expect(supportsTemperature("qwen/qwen3.7-flash")).toBe(true);
-    expect(supportsTemperature("inclusionai/ling-3.0-flash")).toBe(true);
+    expect(supportsTemperature("deepseek/deepseek-v4-flash-0731")).toBe(true);
   });
 
   it("omits temperature for uncurated custom models (capabilities unknown)", () => {

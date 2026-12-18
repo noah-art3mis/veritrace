@@ -4,9 +4,12 @@ async (page) => {
   const settings = page.getByRole("button", { name: /Settings:/i });
   await settings.click();
   const model = page.getByLabel("Model", { exact: true });
-  await model.selectOption("qwen/qwen3.7-flash");
+  const custom = page.getByLabel("Custom model ID");
+  await custom.fill("qwen/qwen3.7-flash");
+  await model.selectOption("mistralai/mistral-5-nano");
+  if (await custom.inputValue()) throw Error("Custom model still overrides the picker");
   await page.reload();
-  await page.getByRole("button", { name: /Settings: Qwen 3\.7 Flash/i }).waitFor();
+  await page.getByRole("button", { name: /Settings: Mistral 5 Nano/i }).waitFor();
   await settings.click();
   await model.selectOption("openai/gpt-6-luna");
 }

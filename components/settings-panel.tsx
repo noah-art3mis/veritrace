@@ -3,6 +3,8 @@
 import { useEffect } from "react";
 import {
   MODELS,
+  DEMO_MODELS,
+  isDemoModel,
   DEFAULT_MODEL,
   DEFAULT_CLAIMS,
   MIN_CLAIMS,
@@ -235,15 +237,21 @@ export function SettingsPanel({
                 id="model-picker"
                 aria-describedby="model-cost"
                 value={settings.model}
-                onChange={(e) => set("model", e.target.value as ModelId)}
+                onChange={(e) =>
+                  onChange({ ...settings, model: e.target.value as ModelId, customModel: "" })
+                }
                 className={fieldCls}
               >
-                <optgroup label="Demo">{modelOption(DEFAULT_MODEL)}</optgroup>
-                <optgroup label="Requires your OpenRouter key">
-                  {(Object.keys(MODELS) as ModelId[])
-                    .filter((id) => id !== DEFAULT_MODEL)
-                    .map(modelOption)}
-                </optgroup>
+                <optgroup label="Free demo">{DEMO_MODELS.map(modelOption)}</optgroup>
+                {(["OpenAI", "Anthropic"] as const).map((provider) => (
+                  <optgroup key={provider} label={provider + " · your OpenRouter key"}>
+                    {(Object.keys(MODELS) as ModelId[])
+                      .filter(
+                        (id) => !isDemoModel(id) && id.startsWith(provider.toLowerCase() + "/"),
+                      )
+                      .map(modelOption)}
+                  </optgroup>
+                ))}
               </select>
               <span id="model-cost" className="font-mono text-[10px] text-[var(--ink-2)]">
                 USD per million input/output tokens. If you add a key, all models use it.
@@ -252,9 +260,12 @@ export function SettingsPanel({
 
             {/* Custom model — any gateway slug, overrides the dropdown when filled */}
             <div className="flex flex-col gap-1.5">
-              <label className={labelCls}>Custom model</label>
+              <label htmlFor="custom-model" className={labelCls}>
+                Custom model ID
+              </label>
               <input
                 type="text"
+                id="custom-model"
                 value={settings.customModel}
                 onChange={(e) => set("customModel", e.target.value)}
                 placeholder="creator/model · blank uses the dropdown"
@@ -266,8 +277,7 @@ export function SettingsPanel({
                 </span>
               ) : (
                 <span className={helpCls}>
-                  any OpenRouter slug (e.g. mistralai/mistral-large-3) — needs your own gateway key
-                  below; cost unknown, temperature inert
+                  Any OpenRouter model ID that supports tool calls. Overrides the selected model.
                 </span>
               )}
             </div>

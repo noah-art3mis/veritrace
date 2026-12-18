@@ -1,21 +1,26 @@
 import { describe, it, expect } from "vitest";
 import { resolveGatewayKey } from "./reasoner";
-import { DEFAULT_MODEL, parseConfig } from "./run-config";
+import { DEFAULT_MODEL, MODELS, parseConfig } from "./run-config";
 
 // One gateway, one key (ADR 0012). The bug this guards: a run silently billing the wrong
 // account, or a missing key surfacing as an opaque 401 instead of a clear config error.
 describe("resolveGatewayKey", () => {
-  it("funds GPT-6 Luna by default and requires a personal key for other listed models", () => {
-    const env = { OPENROUTER_API_KEY: "demo" };
-    const config = parseConfig({});
-    expect(config.model).toBe("openai/gpt-6-luna");
-    expect(resolveGatewayKey(config, env)).toBe("demo");
-    const other = parseConfig({ model: "anthropic/claude-sonnet-5.5" });
-    expect(() => resolveGatewayKey(other, env)).toThrow(/OpenRouter key/i);
-    expect(resolveGatewayKey({ ...other, gatewayKey: "personal" }, env)).toBe("personal");
+  const demo = ["openai/gpt-6-luna", "mistralai/mistral-5-nano", "deepseek/deepseek-v4-flash-0731"];
+  it.each(demo)("funds %s without a personal key", (model) => {
+    expect(resolveGatewayKey(parseConfig({ model }), { OPENROUTER_API_KEY: "demo" })).toBe("demo");
   });
 
+  it.each(Object.keys(MODELS).filter((id) => !demo.includes(id)))(
+    "requires a personal key for %s",
+    (model) => {
+      const env = { OPENROUTER_API_KEY: "demo" };
+      expect(() => resolveGatewayKey({ model }, env)).toThrow(/OpenRouter key/i);
+      expect(resolveGatewayKey({ model, gatewayKey: "personal" }, env)).toBe("personal");
+    },
+  );
+
   it("uses the server env key when no user key is supplied", () => {
+    expect(parseConfig({}).model).toBe("openai/gpt-6-luna");
     expect(resolveGatewayKey({ model: DEFAULT_MODEL }, { OPENROUTER_API_KEY: "sk-or-env" })).toBe(
       "sk-or-env",
     );

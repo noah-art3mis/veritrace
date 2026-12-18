@@ -25,21 +25,31 @@ export interface ModelInfo {
 // prettier-ignore
 export const MODELS = {
   "openai/gpt-6-luna": { label: "GPT-6 Luna", inputCost: 0.1, outputCost: 0.5, noTemperature: true },
-  "inclusionai/ling-3.0-flash": { label: "Ling 3.0 Flash", inputCost: 0.021, outputCost: 0.063 },
-  "openai/gpt-oss-20b": { label: "GPT-OSS 20B", inputCost: 0.03, outputCost: 0.13 },
-  "qwen/qwen3.7-flash": { label: "Qwen 3.7 Flash", inputCost: 0.03, outputCost: 0.13 },
   "mistralai/mistral-5-nano": { label: "Mistral 5 Nano", inputCost: 0.042, outputCost: 0.12, noTemperature: true },
   "deepseek/deepseek-v4-flash-0731": { label: "DeepSeek V4 Flash 0731", inputCost: 0.06, outputCost: 0.18 },
   "anthropic/claude-haiku-5.5": { label: "Claude Haiku 5.5", inputCost: 0.1, outputCost: 0.5, noTemperature: true },
-  "google/gemini-3.5-flash-lite": { label: "Gemini 3.5 Flash-Lite", inputCost: 0.3, outputCost: 2.5 },
   "anthropic/claude-sonnet-5.5": { label: "Claude Sonnet 5.5", inputCost: 2, outputCost: 10, noTemperature: true },
+  "openai/gpt-6.1-terra": { label: "GPT-6.1 Terra", inputCost: 1, outputCost: 5, noTemperature: true },
+  "openai/gpt-6.2-sol": { label: "GPT-6.2 Sol", inputCost: 2, outputCost: 10, noTemperature: true },
+  "openai/gpt-6.3-astra": { label: "GPT-6.3 Astra", inputCost: 8, outputCost: 40, noTemperature: true },
+  "anthropic/claude-opus-5.5": { label: "Claude Opus 5.5", inputCost: 4, outputCost: 20, noTemperature: true },
 } as const satisfies Record<string, ModelInfo>;
 
 export type ModelId = keyof typeof MODELS;
 
 // The public demo model — default runs must stay cheap since the server's
 // gateway key pays for anonymous traffic.
-export const DEFAULT_MODEL: ModelId = "openai/gpt-6-luna";
+export const DEMO_MODELS = [
+  "openai/gpt-6-luna",
+  "mistralai/mistral-5-nano",
+  "deepseek/deepseek-v4-flash-0731",
+] as const satisfies readonly ModelId[];
+
+export const DEFAULT_MODEL: ModelId = DEMO_MODELS[0];
+
+export function isDemoModel(model: string): boolean {
+  return DEMO_MODELS.some((id) => id === model);
+}
 
 // A gateway model id: "creator/model", both segments from the character set the gateways
 // actually use (letters, digits, dot, dash, underscore, and ":variant" suffixes). Bounded

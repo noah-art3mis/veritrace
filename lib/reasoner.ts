@@ -1,4 +1,4 @@
-import { DEFAULT_MODEL, type RunConfig } from "./run-config";
+import { isDemoModel, type RunConfig } from "./run-config";
 import type { ReasoningProvider } from "./reasoner-types";
 import { createGateway } from "./gateway";
 import { createSemaphore } from "./semaphore";
@@ -33,15 +33,15 @@ export function createReasoner(config: RunConfig): ReasoningProvider {
 // server's env key. Throws a clear, surfaceable error instead of letting a missing key turn
 // into an opaque 401 from the gateway.
 //
-// Only the demo model can use the server key, even when another model is listed.
+// Only demo models can use the server key, even when another model is listed.
 export function resolveGatewayKey(
   config: Pick<RunConfig, "model" | "gatewayKey">,
   env: Record<string, string | undefined> = process.env,
 ): string {
   if (config.gatewayKey) return config.gatewayKey;
-  if (config.model !== DEFAULT_MODEL) {
+  if (!isDemoModel(config.model)) {
     throw new Error(
-      "The demo only includes GPT-6 Luna. To use another model, add your OpenRouter key in Settings → API keys.",
+      "This model requires your OpenRouter key in Settings → API keys. Only GPT-6 Luna, Mistral 5 Nano and DeepSeek V4 Flash work without one.",
     );
   }
   const key = env.OPENROUTER_API_KEY;
