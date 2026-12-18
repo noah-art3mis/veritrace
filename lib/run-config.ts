@@ -21,31 +21,40 @@ export interface ModelInfo {
 // The curated models in the UI dropdown, keyed by OpenRouter slug. Curation buys a human label,
 // a cost estimate, and a verified temperature capability — any other gateway model still runs
 // via the custom-model field (parseConfig accepts any well-formed "creator/model" slug).
-// Costs are OpenRouter's USD per 1M tokens, checked 2026-08-12.
+// OpenRouter /api/v1/models, 2026-12-18. All entries support tool calls.
+// prettier-ignore
 export const MODELS = {
-  "anthropic/claude-haiku-4.5": { label: "Haiku 4.5", inputCost: 1, outputCost: 5 },
-  "anthropic/claude-sonnet-5": { label: "Sonnet 5", inputCost: 2, outputCost: 10 },
-  "anthropic/claude-opus-5": { label: "Opus 5", inputCost: 5, outputCost: 25, noTemperature: true }, // prettier-ignore
-  "openai/gpt-5.5": { label: "GPT-5.5", inputCost: 5, outputCost: 30, noTemperature: true },
-  "openai/gpt-5.6-luna": { label: "GPT-5.6 Luna", inputCost: 0.1, outputCost: 0.6, noTemperature: true }, // prettier-ignore
-  "google/gemini-2.5-flash": { label: "Gemini 2.5 Flash", inputCost: 0.3, outputCost: 2.5 },
-  "google/gemini-2.5-flash-lite": { label: "Gemini 2.5 Flash-Lite", inputCost: 0.1, outputCost: 0.4 }, // prettier-ignore
-  "deepseek/deepseek-v4-flash": { label: "DeepSeek V4 Flash", inputCost: 0.14, outputCost: 0.28, noTemperature: true }, // prettier-ignore
-  "deepseek/deepseek-v4-pro": { label: "DeepSeek V4 Pro", inputCost: 1.17, outputCost: 2.34, noTemperature: true }, // prettier-ignore
-  "z-ai/glm-5.2": { label: "GLM 5.2", inputCost: 0.49, outputCost: 1.54 },
-  "moonshotai/kimi-k3": { label: "Kimi K3", inputCost: 3, outputCost: 15 },
+  "openai/gpt-6-luna": { label: "GPT-6 Luna", inputCost: 0.1, outputCost: 0.5, noTemperature: true },
+  "mistralai/mistral-5-nano": { label: "Mistral 5 Nano", inputCost: 0.042, outputCost: 0.12, noTemperature: true },
+  "deepseek/deepseek-v4-flash-0731": { label: "DeepSeek V4 Flash 0731", inputCost: 0.06, outputCost: 0.18 },
+  "anthropic/claude-haiku-5.5": { label: "Claude Haiku 5.5", inputCost: 0.1, outputCost: 0.5, noTemperature: true },
+  "anthropic/claude-sonnet-5.5": { label: "Claude Sonnet 5.5", inputCost: 2, outputCost: 10, noTemperature: true },
+  "openai/gpt-6.1-terra": { label: "GPT-6.1 Terra", inputCost: 1, outputCost: 5, noTemperature: true },
+  "openai/gpt-6.2-sol": { label: "GPT-6.2 Sol", inputCost: 2, outputCost: 10, noTemperature: true },
+  "openai/gpt-6.3-astra": { label: "GPT-6.3 Astra", inputCost: 8, outputCost: 40, noTemperature: true },
+  "anthropic/claude-opus-5.5": { label: "Claude Opus 5.5", inputCost: 4, outputCost: 20, noTemperature: true },
 } as const satisfies Record<string, ModelInfo>;
 
 export type ModelId = keyof typeof MODELS;
 
-// The cheapest curated reasoning model — default runs must stay cheap since the server's
+// The public demo model — default runs must stay cheap since the server's
 // gateway key pays for anonymous traffic.
-export const DEFAULT_MODEL: ModelId = "openai/gpt-5.6-luna";
+export const DEMO_MODELS = [
+  "openai/gpt-6-luna",
+  "mistralai/mistral-5-nano",
+  "deepseek/deepseek-v4-flash-0731",
+] as const satisfies readonly ModelId[];
+
+export const DEFAULT_MODEL: ModelId = DEMO_MODELS[0];
+
+export function isDemoModel(model: string): boolean {
+  return DEMO_MODELS.some((id) => id === model);
+}
 
 // A gateway model id: "creator/model", both segments from the character set the gateways
-// actually use (letters, digits, dot, dash, underscore, and ":variant" suffixes). Bounded
+// actually use (optional leading ~ for aliases, letters, digits, dot, dash, underscore, and ":variant" suffixes). Bounded
 // so an untrusted body can't smuggle arbitrary strings into the request path.
-const MODEL_ID_RE = /^[a-z0-9][\w.-]{0,39}\/[\w.:-]{1,60}$/i;
+const MODEL_ID_RE = /^(?=[^/]{1,40}\/)~?[a-z0-9][\w.-]*\/[\w.:-]{1,60}$/i;
 
 /** Whether this string is a well-formed gateway model slug (curated or custom). */
 export function isWellFormedModelId(value: unknown): value is string {
@@ -103,7 +112,7 @@ export const DEFAULT_CHARS = 6000;
 
 // Exa content categories we expose as an optional retrieval filter ("" = no restriction).
 // `news` yields cleaner extraction for most misinformation claims; the others are niche.
-export const EXA_CATEGORIES = ["news", "research paper", "pdf"] as const;
+export const EXA_CATEGORIES = ["news", "publication"] as const;
 export type ExaCategory = (typeof EXA_CATEGORIES)[number];
 
 // Depth mode (the breadth↔depth alternative). Instead of fanning out parallel queries under a

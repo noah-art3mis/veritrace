@@ -17,7 +17,7 @@ vi.mock("openai", () => ({
 import { createGateway } from "./gateway";
 
 const baseConfig: RunConfig = {
-  model: "google/gemini-2.5-flash-lite",
+  model: "deepseek/deepseek-v4-flash-0731",
   temperature: 0,
   thinking: false,
   maxClaims: 5,
@@ -35,7 +35,7 @@ const baseConfig: RunConfig = {
 const TARGET = {
   baseURL: "https://openrouter.ai/api/v1",
   apiKey: "sk-or-key",
-  model: "google/gemini-2.5-flash-lite",
+  model: "deepseek/deepseek-v4-flash-0731",
 };
 
 const SEARCH_TOOL: ToolDef = {
@@ -88,7 +88,7 @@ describe("createGateway", () => {
     });
     expect(out).toBe("the answer");
     const body = createMock.mock.calls[0][0];
-    expect(body.model).toBe("google/gemini-2.5-flash-lite");
+    expect(body.model).toBe("deepseek/deepseek-v4-flash-0731");
     expect(body.messages).toEqual([
       { role: "system", content: "sys" },
       { role: "user", content: "the question" },
@@ -190,7 +190,7 @@ describe("createGateway unified reasoning handling", () => {
 
   it("omits temperature for a curated reasoning model", async () => {
     createMock.mockResolvedValue(textResp("hi"));
-    const cfg = { ...baseConfig, model: "deepseek/deepseek-v4-flash", temperature: 0.5 };
+    const cfg = { ...baseConfig, model: "mistralai/mistral-5-nano", temperature: 0.5 };
     await createGateway(cfg, { ...TARGET, model: cfg.model }).askText("q");
     expect(createMock.mock.calls[0][0]).not.toHaveProperty("temperature");
   });
