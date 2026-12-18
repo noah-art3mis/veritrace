@@ -307,7 +307,7 @@ export default function Workbench() {
               aria-label={inputOpen ? "Collapse input" : "Expand input"}
               className="flex items-center gap-1.5 font-mono text-[9.5px] uppercase tracking-[0.22em] text-[var(--ink-3)] md:hidden"
             >
-              <span className="text-[var(--ink-2)]">{inputOpen ? "▾" : "▸"}</span> Source text
+              <span className="text-[var(--ink-2)]">{inputOpen ? "▾" : "▸"}</span> Post text
             </button>
             <button
               type="button"
@@ -352,7 +352,7 @@ export default function Workbench() {
                     check(text);
                   }
                 }}
-                placeholder="A tweet, WhatsApp forward, or Facebook caption… VERITRACE decomposes it into checkable claims and gathers primary sources, live. (Enter to run, Shift+Enter for a new line.)"
+                placeholder="Paste a tweet, WhatsApp forward, or Facebook caption… (Enter to check, Shift+Enter for a new line)"
                 rows={3}
                 className="w-full resize-none bg-transparent px-3.5 py-2.5 text-[13.5px] leading-relaxed text-[var(--ink-1)] placeholder:italic placeholder:text-[var(--ink-3)] focus:outline-none"
               />
@@ -488,7 +488,7 @@ export default function Workbench() {
                 color: "var(--ink-3)",
               }}
             >
-              ▸ Sample analysis — paste your own above
+              ▸ Sample analysis – paste your own above
             </div>
           </div>
         )}
@@ -506,7 +506,7 @@ export default function Workbench() {
                 className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-t-transparent"
                 style={{ borderColor: "var(--accent)", borderTopColor: "transparent" }}
               />
-              Decomposing claims · gathering primary sources
+              Extracting claims · gathering primary sources
             </div>
           </div>
         )}

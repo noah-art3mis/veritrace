@@ -225,7 +225,7 @@ export default function FactGraphCanvas({
                 <div className="flex items-center gap-1.5 rounded-md border border-[var(--line)] bg-[var(--panel-2)]/85 px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.16em] shadow-lg backdrop-blur">
                   {(
                     [
-                      ["source", "Source"],
+                      ["source", "Post"],
                       ["claim", "Claims"],
                       ["question", "Questions"],
                       ["evidence", "Evidence"],
@@ -255,7 +255,7 @@ export default function FactGraphCanvas({
                     }}
                     className="rounded-md border border-[var(--accent)]/50 bg-[var(--panel-2)] px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-[var(--accent)] shadow-lg hover:bg-[var(--line)]"
                   >
-                    ◎ big graph — try radial
+                    ◎ Large graph – try Radial
                   </button>
                 )}
                 {/* Three renderings of the same graph: Pyramid (card tiers), Radial (Constellation),

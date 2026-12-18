@@ -95,7 +95,7 @@ export function GraphLegend() {
         </button>
       </div>
 
-      <Section title="Verdict (Source · Claim)">
+      <Section title="Verdict (Post · Claim)">
         {VERDICTS.map((v) => (
           <Item key={v} label={VERDICT_META[v].label}>
             <Swatch color={VERDICT_META[v].color} glyph={VERDICT_META[v].glyph} />
