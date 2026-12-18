@@ -121,7 +121,7 @@ export default function FactGraphCanvas({
   // SSR snapshot is `true` (assume reduced) so the server never schedules animation frames.
   const reducedMotion = useReducedMotion();
   const motion = !reducedMotion;
-  const { canvas, capture, switching, fitRef } = useGraphTransition(view, motion);
+  const { canvas, capture, switching, fitRef } = useGraphTransition(motion);
   function switchView(next: ViewMode) {
     if (next !== view) capture();
     setView(next);
