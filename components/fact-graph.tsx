@@ -121,7 +121,7 @@ export default function FactGraphCanvas({
   // SSR snapshot is `true` (assume reduced) so the server never schedules animation frames.
   const reducedMotion = useReducedMotion();
   const motion = !reducedMotion;
-  const { canvas, capture, switching, fit } = useGraphTransition(view, motion);
+  const { canvas, capture, switching, fitRef } = useGraphTransition(view, motion);
   function switchView(next: ViewMode) {
     if (next !== view) capture();
     setView(next);
@@ -180,7 +180,7 @@ export default function FactGraphCanvas({
           <ReactFlow
             ref={canvas}
             onInit={(instance) => {
-              fit.current = instance.fitView;
+              fitRef.current = instance.fitView;
             }}
             nodes={displayNodes}
             onNodesChange={

@@ -16,7 +16,7 @@ function measure(canvas: HTMLElement) {
 export function useGraphTransition(view: string, motion: boolean) {
   const [switching, setSwitching] = useState(false);
   const canvas = useRef<HTMLDivElement>(null);
-  const fit = useRef<ReactFlowInstance<AppNode>["fitView"]>(null);
+  const fitRef = useRef<ReactFlowInstance<AppNode>["fitView"]>(null);
   const previous = useRef(new Map<string, DOMRect>());
 
   function capture() {
@@ -31,7 +31,7 @@ export function useGraphTransition(view: string, motion: boolean) {
     const animations: Animation[] = [];
     let active = true;
     const frame = requestAnimationFrame(async () => {
-      await fit.current?.({ padding: 0.15, duration: 0 });
+      await fitRef.current?.({ padding: 0.15, duration: 0 });
       if (!active) return;
       const before = previous.current;
       previous.current = new Map();
@@ -75,5 +75,5 @@ export function useGraphTransition(view: string, motion: boolean) {
       for (const animation of animations) animation.cancel();
     };
   }, [view, motion]);
-  return { canvas, capture, fit, switching: motion && switching };
+  return { canvas, capture, fitRef, switching: motion && switching };
 }
