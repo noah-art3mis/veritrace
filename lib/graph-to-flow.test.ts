@@ -251,9 +251,7 @@ describe("conflictEdges", () => {
   });
 });
 
-describe("graphToFlow evidence wrapping", () => {
-  // Many sources under one question used to pile into a single tall column, forcing fitView
-  // to zoom the whole graph down. They should wrap into two columns to bound the height.
+describe("graphToFlow evidence stacks", () => {
   function manyEvidenceGraph(n: number): FactGraph {
     const g = graph();
     g.claims = [{ id: "c1", text: "c1", checkable: true, verdict: "supported" }];
@@ -273,19 +271,15 @@ describe("graphToFlow evidence wrapping", () => {
     return g;
   }
 
-  it.each([
-    [1, 1, 1],
-    [2, 1, 2],
-    [3, 2, 2],
-    [5, 2, 3],
-    [8, 2, 4],
-  ])("stacks %i sources in %i columns and %i rows", (count, columns, rows) => {
+  it.each([1, 2, 3, 5, 8])("stacks %i sources vertically beneath the question", (count) => {
     const { nodes, edges } = graphToFlow(manyEvidenceGraph(count));
     const cards = nodes.filter((n) => n.type === "evidence");
-    expect(new Set(cards.map((n) => n.position.x)).size).toBe(columns);
-    expect(new Set(cards.map((n) => n.position.y)).size).toBe(rows);
+    const q = nodes.find((n) => n.type === "question")!;
+    for (const card of cards)
+      expect(card.position.x + card.width! / 2).toBeCloseTo(q.position.x + q.width! / 2);
+    expect(new Set(cards.map((n) => n.position.y)).size).toBe(count);
     for (const [i, card] of cards.entries()) {
-      const above = cards[i - columns];
+      const above = cards[i - 1];
       const edge = edges.find((e) => e.target === card.id)!;
       expect(edge.source).toBe(above?.id ?? "c1-q1");
       if (above) {
@@ -296,7 +290,7 @@ describe("graphToFlow evidence wrapping", () => {
     }
   });
 
-  it("labels every comb edge with the target card's stance", () => {
+  it("labels every evidence edge with the target card's stance", () => {
     const g = manyEvidenceGraph(5);
     g.evidence[2].stance = "refutes"; // a mixed row must still label each card by its own stance
     const { edges } = graphToFlow(g);
@@ -320,7 +314,7 @@ describe("graphToFlow degenerate inputs", () => {
 });
 
 describe("pyramid tiers", () => {
-  it("keeps claims inside a broad evidence base and aligns grids with different row counts", () => {
+  it("keeps claims inside a broad evidence base and aligns stacks with different row counts", () => {
     const g = graph();
     g.evidence.push(
       ...Array.from({ length: 5 }, (_, i) => ({ ...g.evidence[0], id: "extra" + i })),

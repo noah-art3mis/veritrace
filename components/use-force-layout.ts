@@ -56,7 +56,7 @@ interface ForceConfig {
 
 // Radial only: a moderate pull to the computed slot keeps the rings legible while a gentle charge
 // perturbs the circles. The card view doesn't run the sim at all — it uses the static dagre
-// placement (SOURCE→CLAIM→QUESTION→EVIDENCE columns + the evidence grid), no physics.
+// placement (pyramid tiers with one evidence stack per question), no physics.
 const RADIAL_FORCES: ForceConfig = {
   charge: -30,
   chargeMax: 200,
@@ -231,7 +231,7 @@ export function useForceLayout(flow: AnchorFlow, view: ViewMode, motion: boolean
 
     // Topology (or view) changed → (re)build the sim. On a TOPOLOGY change, survivors keep their
     // live position/velocity (continuity) and new nodes spawn at their parent's live centre and
-    // spring out. On a VIEW switch the coordinate space changes entirely (card columns ↔ radial
+    // spring out. On a VIEW switch the coordinate space changes entirely (card tiers ↔ radial
     // rings), so we re-seed every node at its own anchor rather than carry stale positions.
     const carryOver = !viewChanged;
     const prevSims = simNodesRef.current;

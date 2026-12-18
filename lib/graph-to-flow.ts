@@ -114,12 +114,10 @@ export function buildFlowEdges(graph: FactGraph): Edge[] {
       },
     });
   }
-  // Each question feeds its first row directly. Wrapped cards connect
-  // vertically to the card above so edges never run through a sibling.
+  // Each question starts a vertical chain so edges never cross a sibling.
   for (const group of groupBy(graph.evidence, (e) => e.questionId).values()) {
-    const columns = evidenceColumns(group.length);
     group.forEach((ev, i) => {
-      const above = group[i - columns];
+      const above = group[i - 1];
       edges.push(stanceEdge(above?.id ?? ev.questionId, ev, above ? "flow-out" : undefined));
     });
   }
@@ -164,7 +162,7 @@ function groupEvidenceByClaim(graph: FactGraph): Map<string, EvidenceItem[]> {
   );
 }
 
-/** A stance-coloured, labelled flow edge into an evidence card (comb wiring). */
+/** A stance-coloured, labelled flow edge into an evidence card. */
 function stanceEdge(source: string, ev: EvidenceItem, sourceHandle?: string): Edge {
   const stroke = STANCE_META[ev.stance].color;
   return {
@@ -219,7 +217,7 @@ export function conflictEdges(graph: FactGraph): Edge[] {
       id: `conflict-${claimId}`,
       source: a.id,
       target: b.id,
-      // The top/bottom handles carry the structural comb flow. Conflict links join siblings
+      // The top/bottom handles carry the structural flow. Conflict links join siblings
       // in the same rank, so they ride dedicated side handles instead.
       sourceHandle: "conflict-out",
       targetHandle: "conflict-in",
@@ -245,11 +243,6 @@ export function conflictEdges(graph: FactGraph): Edge[] {
   return edges;
 }
 
-// Keep each question's sources in a grid under that question.
-function evidenceColumns(count: number) {
-  return count <= 2 ? 1 : 2;
-}
-const EV_COL_GAP = 24;
 const ROW_GAP = 96;
 
 /** A laid-out position + width for one node, keyed by node id in the returned map. */
@@ -269,65 +262,30 @@ export function computeLayout(nodes: AppNode[], edges: Edge[]): Map<string, Node
   g.setDefaultEdgeLabel(() => ({}));
   g.setGraph({ rankdir: "TB", nodesep: 26, ranksep: ROW_GAP, marginx: 48, marginy: 48 });
 
-  const evidenceIds = new Set(nodes.filter((n) => n.type === "evidence").map((n) => n.id));
-  const nonEvidence = nodes.filter((n) => n.type !== "evidence");
-
-  for (const n of nonEvidence) {
-    const s = SIZES[n.type];
-    g.setNode(n.id, { width: s.w, height: s.h });
+  for (const n of nodes) {
+    const { w, h } = SIZES[n.type];
+    g.setNode(n.id, { width: w, height: h });
   }
-  // Structural edges only — question→evidence is replaced by question→row below.
-  for (const e of edges) {
-    if (evidenceIds.has(e.target)) continue;
-    g.setEdge(e.source, e.target);
-  }
-
-  // Each question owns one block. Reserve only the columns it uses.
-  const evSize = SIZES.evidence;
-  const groups = groupBy(
-    nodes.filter((n): n is EvidenceNode => n.type === "evidence"),
-    (n) => n.data.item.questionId,
-  );
-  for (const [qId, members] of groups) {
-    const cols = evidenceColumns(members.length);
-
-    const id = "grid-" + qId;
-    g.setNode(id, {
-      width: cols * (evSize.w + EV_COL_GAP) - EV_COL_GAP,
-      height: evSize.h,
-    });
-    g.setEdge(qId, id);
-  }
+  for (const e of edges) g.setEdge(e.source, e.target);
   dagre.layout(g);
 
   const positions = new Map<string, NodePosition>();
-  for (const n of nonEvidence) {
+  for (const n of nodes) {
     const { w, h } = SIZES[n.type];
     const { x, y } = g.node(n.id);
     positions.set(n.id, { x: x - w / 2, y: y - h / 2, width: w });
   }
   // Dagre orders the branches. Pull the claim tier in toward the apex
-  // so wide evidence grids don't stretch it to the width of the base.
-  const claims = nonEvidence
+  // so wide branches don't stretch it to the width of the base.
+  const claims = nodes
     .filter((n) => n.type === "claim")
     .sort((a, b) => g.node(a.id).x - g.node(b.id).x);
-  const root = nonEvidence.find((n) => n.type === "source")!;
+  const root = nodes.find((n) => n.type === "source")!;
   const center = g.node(root.id).x;
   claims.forEach((n, i) => {
     const pos = positions.get(n.id)!;
     pos.x = center + (i - (claims.length - 1) / 2) * (pos.width + 26) - pos.width / 2;
   });
-  for (const [qId, members] of groups) {
-    const columns = evidenceColumns(members.length);
-    const block = g.node("grid-" + qId);
-    members.forEach((n, i) => {
-      positions.set(n.id, {
-        x: block.x - block.width / 2 + (i % columns) * (evSize.w + EV_COL_GAP),
-        y: block.y - block.height / 2 + Math.floor(i / columns) * (evSize.h + ROW_GAP),
-        width: evSize.w,
-      });
-    });
-  }
   return positions;
 }
 
