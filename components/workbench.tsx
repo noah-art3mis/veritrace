@@ -352,7 +352,7 @@ export default function Workbench() {
                     check(text);
                   }
                 }}
-                placeholder="Paste a tweet, WhatsApp forward, or Facebook caption… (Enter to check, Shift+Enter for a new line)"
+                placeholder={"1. Paste a claim.\n2. Press Run check."}
                 rows={3}
                 className="w-full resize-none bg-transparent px-3.5 py-2.5 text-[13.5px] leading-relaxed text-[var(--ink-1)] placeholder:italic placeholder:text-[var(--ink-3)] focus:outline-none"
               />
