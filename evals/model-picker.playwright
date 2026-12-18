@@ -1,0 +1,12 @@
+// Run on the local dev workbench in a fresh playwright-cli session with
+// playwright-cli run-code --filename=evals/model-picker.playwright
+async (page) => {
+  const settings = page.getByRole("button", { name: /Settings:/i });
+  await settings.click();
+  const model = page.getByLabel("Model", { exact: true });
+  await model.selectOption("qwen/qwen3.7-flash");
+  await page.reload();
+  await page.getByRole("button", { name: /Settings: Qwen 3\.7 Flash/i }).waitFor();
+  await settings.click();
+  await model.selectOption("openai/gpt-6-luna");
+}

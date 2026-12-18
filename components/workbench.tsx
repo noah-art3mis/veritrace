@@ -75,7 +75,8 @@ export default function Workbench() {
   // Shown as a dismissible banner over the still-rendered graph, distinct from the fatal-error modal.
   const [warning, setWarning] = useState<string | null>(null);
   const [runId, setRunId] = useState(0);
-  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
+  const [savedSettings, setSettings] = useState<Settings | null>(null);
+  const settings = savedSettings ?? DEFAULT_SETTINGS;
   const [showSettings, setShowSettings] = useState(false);
   const isMobile = useIsMobile();
   // Mobile-only: collapse the input zone (textarea + examples + settings) so the evidence
@@ -95,12 +96,13 @@ export default function Workbench() {
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => setSettings(loadSettings()), []);
   useEffect(() => {
+    if (!savedSettings) return;
     try {
-      window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+      window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(savedSettings));
     } catch {
       /* storage unavailable (private mode / quota) — settings just won't persist */
     }
-  }, [settings]);
+  }, [savedSettings]);
 
   // The per-run config sent to both /api/check and /api/summary (model + BYO keys).
   function runConfig() {
