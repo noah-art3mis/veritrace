@@ -1,0 +1,17 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "redirects": [
+    {
+      "source": "/",
+      "has": [{ "type": "host", "value": "veritrace-chi.vercel.app" }],
+      "destination": "https://veritrace-br8q.onrender.com/",
+      "permanent": false
+    },
+    {
+      "source": "/methodology",
+      "has": [{ "type": "host", "value": "veritrace-chi.vercel.app" }],
+      "destination": "https://veritrace-br8q.onrender.com/methodology",
+      "permanent": false
+    }
+  ]
+}
