@@ -247,7 +247,7 @@ export function SourceCard({
     >
       <Ticks />
       <div className="mb-2.5 flex items-center justify-between px-1">
-        <Kicker>Post</Kicker>
+        <Kicker>Source</Kicker>
         {hideVerdict ? (
           <span
             className="font-mono text-[9px] uppercase tracking-[0.18em] text-[var(--ink-3)]"
@@ -310,7 +310,7 @@ export function ClaimCard({
           {internals && item.date && (
             <span
               className="font-mono text-[9px] tabular-nums text-[var(--ink-3)]"
-              title="Event date from the post – sets the date range searched for evidence"
+              title="Event date from the source – sets the date range searched for evidence"
             >
               {item.date}
             </span>
@@ -327,7 +327,7 @@ export function ClaimCard({
       {internals && item.original && item.original.trim() !== item.text.trim() && (
         <p
           className="mt-1.5 font-mono text-[10px] leading-[1.5] text-[var(--ink-3)]"
-          title="Exact quote from the post, before rewriting into a standalone claim"
+          title="Exact quote from the source, before rewriting into a standalone claim"
         >
           verbatim: “{item.original}”
         </p>
@@ -375,7 +375,7 @@ export function ClaimCard({
         <p
           className="mt-2 font-mono text-[9.5px] uppercase tracking-wider"
           style={{ color: VERDICT_META.conflicting.color }}
-          title="Details in the rewritten claim not in the post – check they aren't overly specific"
+          title="Details in the rewritten claim not in the source – check they aren't overly specific"
         >
           ⚠ added detail: {item.injected.join(", ")}
         </p>

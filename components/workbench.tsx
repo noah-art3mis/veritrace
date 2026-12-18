@@ -307,7 +307,7 @@ export default function Workbench() {
               aria-label={inputOpen ? "Collapse input" : "Expand input"}
               className="flex items-center gap-1.5 font-mono text-[9.5px] uppercase tracking-[0.22em] text-[var(--ink-3)] md:hidden"
             >
-              <span className="text-[var(--ink-2)]">{inputOpen ? "▾" : "▸"}</span> Post text
+              <span className="text-[var(--ink-2)]">{inputOpen ? "▾" : "▸"}</span> Source text
             </button>
             <button
               type="button"

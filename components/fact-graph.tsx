@@ -218,14 +218,14 @@ export default function FactGraphCanvas({
             )}
 
             {/* Reading-order orientation for the top-down pyramid (#25): name the four tiers
-              so POST → CLAIMS → QUESTIONS → EVIDENCE is explicit. Pyramid only (the circle
+              so SOURCE → CLAIMS → QUESTIONS → EVIDENCE is explicit. Pyramid only (the circle
               views have no lanes); hidden on mobile where horizontal space is scarce. */}
             {!isCircle && !isMobile && (
               <Panel position="top-left" className="!m-2">
                 <div className="flex items-center gap-1.5 rounded-md border border-[var(--line)] bg-[var(--panel-2)]/85 px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.16em] shadow-lg backdrop-blur">
                   {(
                     [
-                      ["source", "Post"],
+                      ["source", "Source"],
                       ["claim", "Claims"],
                       ["question", "Questions"],
                       ["evidence", "Evidence"],
