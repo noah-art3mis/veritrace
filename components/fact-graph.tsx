@@ -246,7 +246,7 @@ export default function FactGraphCanvas({
             )}
 
             <Panel position="top-right" className="!m-2 flex flex-col items-end gap-2">
-              <div className="flex items-center gap-2">
+              <div className="flex max-w-[calc(100vw-1rem)] flex-wrap items-center justify-end gap-2">
                 {suggestRadial && (
                   <button
                     onClick={() => {
@@ -258,14 +258,14 @@ export default function FactGraphCanvas({
                     ◎ Large graph – try Radial
                   </button>
                 )}
-                {/* Three renderings of the same graph: Pyramid (card tiers), Radial (Constellation),
-                    Spiral (the depth-walk coil). A segmented control so all three are one tap away. */}
+                {/* Three renderings of the same graph: Pyramid (card tiers), Radial,
+                    Constellation (the depth-walk coil). A segmented control so all three are one tap away. */}
                 <div className="flex items-center overflow-hidden rounded-md border border-[var(--line)] shadow-lg">
                   {(
                     [
                       ["cards", "△ Pyramid"],
                       ["radial", "◎ Radial"],
-                      ["spiral", "✺ Spiral"],
+                      ["spiral", "✺ Constellation"],
                     ] as const
                   ).map(([mode, label]) => (
                     <button
@@ -276,7 +276,7 @@ export default function FactGraphCanvas({
                         setPinnedId(null);
                       }}
                       aria-pressed={view === mode}
-                      className={`px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider ${
+                      className={`px-1.5 sm:px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider ${
                         view === mode
                           ? "bg-[var(--line)] text-[var(--accent)]"
                           : "bg-[var(--panel-2)] text-[var(--ink-2)] hover:bg-[var(--line)]"
