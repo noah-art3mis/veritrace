@@ -236,12 +236,17 @@ export function SettingsPanel({
               <select
                 id="model-picker"
                 aria-describedby="model-cost"
-                value={settings.model}
+                value={settings.customModel.trim() ? "" : settings.model}
                 onChange={(e) =>
                   onChange({ ...settings, model: e.target.value as ModelId, customModel: "" })
                 }
                 className={fieldCls}
               >
+                {settings.customModel.trim() && (
+                  <option value="" disabled>
+                    {settings.customModel.trim()}
+                  </option>
+                )}
                 <optgroup label="Free demo">{DEMO_MODELS.map(modelOption)}</optgroup>
                 {(["OpenAI", "Anthropic"] as const).map((provider) => (
                   <optgroup key={provider} label={provider + " · your OpenRouter key"}>
@@ -277,7 +282,8 @@ export function SettingsPanel({
                 </span>
               ) : (
                 <span className={helpCls}>
-                  Any OpenRouter model ID that supports tool calls. Overrides the selected model.
+                  Only Free demo models work without your OpenRouter key. Choose a model that
+                  supports tool calls.
                 </span>
               )}
             </div>
@@ -520,15 +526,19 @@ export function SettingsPanel({
           {/* ── API keys ────────────────────────────────────────────── */}
           <Section title="API keys">
             <div className="flex flex-col gap-1.5">
-              <label className={labelCls}>Optional · stored in this browser</label>
+              <label className={labelCls}>Stored in this browser</label>
               <div className="flex flex-col gap-2">
+                <label htmlFor="gateway-key" className="font-mono text-[10px] text-[var(--ink-2)]">
+                  OpenRouter API key (required outside Free demo)
+                </label>
                 <input
                   type="password"
                   autoComplete="off"
                   spellCheck={false}
                   value={settings.gatewayKey}
                   onChange={(e) => set("gatewayKey", e.target.value)}
-                  placeholder="OPENROUTER_API_KEY · blank uses server default"
+                  id="gateway-key"
+                  placeholder="OPENROUTER_API_KEY"
                   className={fieldCls}
                 />
                 <input

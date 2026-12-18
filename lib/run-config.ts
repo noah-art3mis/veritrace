@@ -52,9 +52,9 @@ export function isDemoModel(model: string): boolean {
 }
 
 // A gateway model id: "creator/model", both segments from the character set the gateways
-// actually use (letters, digits, dot, dash, underscore, and ":variant" suffixes). Bounded
+// actually use (optional leading ~ for aliases, letters, digits, dot, dash, underscore, and ":variant" suffixes). Bounded
 // so an untrusted body can't smuggle arbitrary strings into the request path.
-const MODEL_ID_RE = /^[a-z0-9][\w.-]{0,39}\/[\w.:-]{1,60}$/i;
+const MODEL_ID_RE = /^(?=[^/]{1,40}\/)~?[a-z0-9][\w.-]*\/[\w.:-]{1,60}$/i;
 
 /** Whether this string is a well-formed gateway model slug (curated or custom). */
 export function isWellFormedModelId(value: unknown): value is string {

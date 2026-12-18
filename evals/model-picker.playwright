@@ -5,7 +5,9 @@ async (page) => {
   await settings.click();
   const model = page.getByLabel("Model", { exact: true });
   const custom = page.getByLabel("Custom model ID");
+  await model.selectOption("mistralai/mistral-5-nano");
   await custom.fill("qwen/qwen3.7-flash");
+  if (await model.inputValue()) throw Error("A preset is still shown for a custom override");
   await model.selectOption("mistralai/mistral-5-nano");
   if (await custom.inputValue()) throw Error("Custom model still overrides the picker");
   await page.reload();

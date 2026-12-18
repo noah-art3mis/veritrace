@@ -41,6 +41,13 @@ describe("resolveGatewayKey", () => {
 });
 
 describe("resolveGatewayKey spend gate for custom models", () => {
+  it("accepts a gateway alias only on a personal key", () => {
+    const config = parseConfig({ model: "~openai/gpt-sol-latest" });
+    const env = { OPENROUTER_API_KEY: "demo" };
+    expect(() => resolveGatewayKey(config, env)).toThrow(/OpenRouter key/);
+    expect(resolveGatewayKey({ ...config, gatewayKey: "personal" }, env)).toBe("personal");
+  });
+
   it("refuses to bill a custom (uncurated) model to the server key", () => {
     expect(() =>
       resolveGatewayKey({ model: "openai/gpt-5.5-pro" }, { OPENROUTER_API_KEY: "sk-or-env" }),
