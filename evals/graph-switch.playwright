@@ -1,0 +1,18 @@
+// Run on the populated sample via playwright-cli run-code --filename=evals/graph-switch.playwright.
+async (page) => {
+  const switchTo = async (name) => page.getByRole("button", { name }).click();
+  const source = page.getByTestId("rf__node-src");
+  const moving = () => source.evaluate((el) => el.getAnimations().some((a) => a.playState === "running"));
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  for (const name of [/Radial$/i, /Constellation$/i, /Pyramid$/i]) {
+    await switchTo(name);
+    await page.waitForTimeout(160);
+    if (!(await moving())) throw Error("No node transition to " + name);
+    if (await page.locator(".react-flow__node").count() !== 11) throw Error("Missing nodes during switch");
+    await source.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+  }
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await switchTo(/Radial$/i);
+  await page.waitForTimeout(160);
+  if (await moving()) throw Error("Node motion with reduced motion enabled");
+}

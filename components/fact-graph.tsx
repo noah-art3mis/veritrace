@@ -21,6 +21,7 @@ import {
 import { circleNodeTypes, NodeDetail } from "./graph-circles";
 import { radialEdgeTypes } from "./radial-edges";
 import { spaceCardRows } from "@/lib/graph-to-flow";
+import { useGraphTransition } from "./use-graph-transition";
 import { useGraphAnchors } from "./use-graph-flow";
 import { useRadialAnchors } from "./use-radial-flow";
 import { useSpiralAnchors } from "./use-spiral-flow";
@@ -78,15 +79,15 @@ function useReducedMotion(): boolean {
 // continuous fill without the dead time, while still coalescing a burst into a single reframe.
 const FIT_DEBOUNCE_MS = 160;
 const FIT_DURATION_MS = 260;
-function FitOnChange({ dep }: { dep: unknown }) {
+function FitOnChange({ dep, motion }: { dep: unknown; motion: boolean }) {
   const { fitView } = useReactFlow();
   useEffect(() => {
     const t = setTimeout(
-      () => fitView({ padding: 0.15, duration: FIT_DURATION_MS }),
-      FIT_DEBOUNCE_MS,
+      () => fitView({ padding: 0.15, duration: motion ? FIT_DURATION_MS : 0 }),
+      motion ? FIT_DEBOUNCE_MS : 0,
     );
     return () => clearTimeout(t);
-  }, [dep, fitView]);
+  }, [dep, fitView, motion]);
   return null;
 }
 
@@ -120,6 +121,14 @@ export default function FactGraphCanvas({
   // SSR snapshot is `true` (assume reduced) so the server never schedules animation frames.
   const reducedMotion = useReducedMotion();
   const motion = !reducedMotion;
+  const { canvas, capture, switching, fit } = useGraphTransition(view, motion);
+  function switchView(next: ViewMode) {
+    if (next !== view) capture();
+    setView(next);
+    setSuggested(true);
+    setPinnedId(null);
+    setHoveredId(null);
+  }
 
   // The depth→spiral default is set in the initial view state above. The canvas is keyed by run
   // (workbench remounts it per check), so a fresh run in depth mode opens straight on the spiral
@@ -169,6 +178,10 @@ export default function FactGraphCanvas({
       <InternalsContext.Provider value={showInternals}>
         <ReincludeContext.Provider value={onReinclude ?? null}>
           <ReactFlow
+            ref={canvas}
+            onInit={(instance) => {
+              fit.current = instance.fitView;
+            }}
             nodes={displayNodes}
             onNodesChange={
               pyramid
@@ -182,7 +195,7 @@ export default function FactGraphCanvas({
             fitViewOptions={{ padding: 0.15 }}
             minZoom={isCircle ? MIN_ZOOM_CIRCLE : MIN_ZOOM_CARDS}
             maxZoom={1.5}
-            onlyRenderVisibleElements
+            onlyRenderVisibleElements={!switching}
             nodesDraggable={!isCircle}
             proOptions={{ hideAttribution: true }}
             // vt-sim-active turns off the per-node CSS transform transition while physics owns
@@ -206,7 +219,7 @@ export default function FactGraphCanvas({
           >
             {/* Frame after the sim SETTLES (settleNonce), not on every node-count change mid-stream,
               so a burst of evidence triggers one fitView once it comes to rest. Static layouts refit when card heights change. */}
-            <FitOnChange dep={`${view}:${fitKey}`} />
+            <FitOnChange motion={motion} dep={`${view}:${fitKey}`} />
             <Background variant={BackgroundVariant.Cross} gap={36} size={4} color="#18202c" />
             {/* The +/- zoom controls are desktop affordances; on touch you pinch-zoom, so they just
               add clutter on the scarce mobile first screen (#27). Hidden there, like the minimap. */}
@@ -249,10 +262,7 @@ export default function FactGraphCanvas({
               <div className="flex max-w-[calc(100vw-1rem)] flex-wrap items-center justify-end gap-2">
                 {suggestRadial && (
                   <button
-                    onClick={() => {
-                      setView("radial");
-                      setSuggested(true);
-                    }}
+                    onClick={() => switchView("radial")}
                     className="rounded-md border border-[var(--accent)]/50 bg-[var(--panel-2)] px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-[var(--accent)] shadow-lg hover:bg-[var(--line)]"
                   >
                     ◎ Large graph – try Radial
@@ -270,11 +280,7 @@ export default function FactGraphCanvas({
                   ).map(([mode, label]) => (
                     <button
                       key={mode}
-                      onClick={() => {
-                        setView(mode);
-                        setSuggested(true);
-                        setPinnedId(null);
-                      }}
+                      onClick={() => switchView(mode)}
                       aria-pressed={view === mode}
                       className={`px-1.5 sm:px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider ${
                         view === mode
