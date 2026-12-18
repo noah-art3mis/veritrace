@@ -123,7 +123,10 @@ export function createExaSearch(
     );
 
     return results.map((r) => {
-      const highlight = Array.isArray(r.highlights) ? r.highlights[0] : undefined;
+      const highlight =
+        "highlights" in r && Array.isArray(r.highlights) && typeof r.highlights[0] === "string"
+          ? r.highlights[0]
+          : undefined;
       const text = typeof r.text === "string" ? r.text : undefined;
       // Card passage prefers the short highlight; the classifier's `text` prefers the full body.
       const passage = (highlight || text || "").trim();

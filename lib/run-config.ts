@@ -112,7 +112,7 @@ export const DEFAULT_CHARS = 6000;
 
 // Exa content categories we expose as an optional retrieval filter ("" = no restriction).
 // `news` yields cleaner extraction for most misinformation claims; the others are niche.
-export const EXA_CATEGORIES = ["news", "research paper", "pdf"] as const;
+export const EXA_CATEGORIES = ["news", "publication"] as const;
 export type ExaCategory = (typeof EXA_CATEGORIES)[number];
 
 // Depth mode (the breadth↔depth alternative). Instead of fanning out parallel queries under a

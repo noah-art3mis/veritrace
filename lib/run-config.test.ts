@@ -188,6 +188,13 @@ describe("parseConfig depthMode", () => {
 });
 
 describe("parseConfig category", () => {
+  it("accepts publication and rejects retired Exa filters", () => {
+    expect(parseConfig({ category: "publication" }).category).toBe("publication");
+    for (const category of ["research paper", "pdf"]) {
+      expect(() => parseConfig({ category })).toThrow(/category/i);
+    }
+  });
+
   it("defaults category to no restriction", () => {
     expect(parseConfig({}).category).toBe("");
   });

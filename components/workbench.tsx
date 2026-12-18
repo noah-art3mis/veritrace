@@ -6,7 +6,13 @@ import RunReport from "./run-report";
 import { SettingsPanel, DEFAULT_SETTINGS, effectiveModel, type Settings } from "./settings-panel";
 import { RunErrorModal } from "./run-error-modal";
 import { useIsMobile } from "./use-is-mobile";
-import { DEFAULT_MODEL, MODELS, modelInfo, supportsTemperature } from "@/lib/run-config";
+import {
+  DEFAULT_MODEL,
+  EXA_CATEGORIES,
+  MODELS,
+  modelInfo,
+  supportsTemperature,
+} from "@/lib/run-config";
 import { MOCK_GRAPH } from "@/lib/mock-graph";
 import type { FactGraph, ClaimItem } from "@/lib/graph-types";
 import type { PipelineEvent } from "@/lib/pipeline/events";
@@ -34,6 +40,7 @@ function loadSettings(): Settings {
     // Settings persisted before ADR 0012 carry pre-gateway model ids (not gateway slugs),
     // which the API now rejects — reset those to the default rather than 400 every run.
     if (!(settings.model in MODELS)) settings.model = DEFAULT_MODEL;
+    if (settings.category && !EXA_CATEGORIES.includes(settings.category)) settings.category = "";
     return settings;
   } catch {
     return DEFAULT_SETTINGS;
