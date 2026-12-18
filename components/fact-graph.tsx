@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   ReactFlow,
   Background,
@@ -110,6 +110,7 @@ export default function FactGraphCanvas({
   const [showInternals, setShowInternals] = useState(false);
   // Radial detail: hover surfaces the full card; clicking a circle pins it so it survives the
   // mouse leaving; a pane click (or close) clears it.
+  const detailPanel = useRef<HTMLDivElement>(null);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [pinnedId, setPinnedId] = useState<string | null>(null);
 
@@ -171,7 +172,12 @@ export default function FactGraphCanvas({
             // motion — the simulation writes positions every frame, so a CSS tween would fight it.
             className={`bg-transparent${motion ? " vt-sim-active" : ""}`}
             onNodeMouseEnter={(_, n) => isCircle && setHoveredId(n.id)}
-            onNodeMouseLeave={() => isCircle && setHoveredId(null)}
+            onNodeMouseLeave={({ relatedTarget }) => {
+              // A preview can cover its own circle, even when the pointer hasn't moved.
+              if (relatedTarget instanceof Element && detailPanel.current?.contains(relatedTarget))
+                return;
+              if (isCircle) setHoveredId(null);
+            }}
             onNodeClick={(_, n) => {
               if (!isCircle) return;
               setPinnedId((prev) => (prev === n.id ? null : n.id));
@@ -282,7 +288,12 @@ export default function FactGraphCanvas({
             </Panel>
 
             {peekNode && (
-              <Panel position="bottom-center" className="!mb-3">
+              <Panel
+                ref={detailPanel}
+                position="bottom-center"
+                className="!mb-3"
+                onMouseLeave={() => setHoveredId(null)}
+              >
                 <NodeDetail
                   node={peekNode}
                   onClose={() => {
