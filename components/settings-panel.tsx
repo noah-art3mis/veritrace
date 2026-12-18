@@ -20,7 +20,6 @@ import {
   supportsTemperature,
   isWellFormedModelId,
   type ModelId,
-  type ModelInfo,
   type ExaCategory,
 } from "@/lib/run-config";
 
@@ -99,6 +98,15 @@ export const DEFAULT_SETTINGS: Settings = {
   withholdVerdict: false,
   showMinimap: true,
 };
+
+function modelOption(id: ModelId) {
+  const info = MODELS[id];
+  return (
+    <option key={id} value={id} className="font-mono">
+      {info.label} · ${info.inputCost} / ${info.outputCost}
+    </option>
+  );
+}
 
 const labelCls = "font-mono text-[9.5px] uppercase tracking-[0.22em] text-[var(--ink-3)]";
 const fieldCls =
@@ -220,18 +228,26 @@ export function SettingsPanel({
           {/* ── Model ───────────────────────────────────────────────── */}
           <Section title="Model">
             <div className="flex flex-col gap-1.5">
-              <label className={labelCls}>Model</label>
+              <label className={labelCls} htmlFor="model-picker">
+                Model
+              </label>
               <select
+                id="model-picker"
+                aria-describedby="model-cost"
                 value={settings.model}
                 onChange={(e) => set("model", e.target.value as ModelId)}
                 className={fieldCls}
               >
-                {(Object.entries(MODELS) as [ModelId, ModelInfo][]).map(([id, info]) => (
-                  <option key={id} value={id} className="font-mono">
-                    {info.label} · ${info.inputCost}/${info.outputCost} per 1M
-                  </option>
-                ))}
+                <optgroup label="Demo">{modelOption(DEFAULT_MODEL)}</optgroup>
+                <optgroup label="Requires your OpenRouter key">
+                  {(Object.keys(MODELS) as ModelId[])
+                    .filter((id) => id !== DEFAULT_MODEL)
+                    .map(modelOption)}
+                </optgroup>
               </select>
+              <span id="model-cost" className="font-mono text-[10px] text-[var(--ink-2)]">
+                USD per million input/output tokens. If you add a key, all models use it.
+              </span>
             </div>
 
             {/* Custom model — any gateway slug, overrides the dropdown when filled */}

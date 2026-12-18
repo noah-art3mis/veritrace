@@ -158,12 +158,12 @@ describe("POST /api/check streaming", () => {
       post(
         JSON.stringify({
           text: "hi",
-          config: { model: "anthropic/claude-opus-5", temperature: 0.3 },
+          config: { model: "anthropic/claude-sonnet-5.5", temperature: 0.3 },
         }),
       ),
     );
     expect(createReasoner).toHaveBeenCalledWith(
-      expect.objectContaining({ model: "anthropic/claude-opus-5", temperature: 0.3 }),
+      expect.objectContaining({ model: "anthropic/claude-sonnet-5.5", temperature: 0.3 }),
     );
   });
 
